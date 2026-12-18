@@ -10,6 +10,14 @@
   var R = {};
 
   R.bind = function (state) { S = state; R.computeAL(); return R; };
+  /* PH (date → name) follows the user's list. A yearly entry repeats on its date from its own year on, except skipped years; a dated entry on the same day wins. */
+  R.syncHolidays = function () {
+    var H = S && S.holidays; if (!H) return;
+    Object.keys(PH).forEach(function (k) { delete PH[k]; });
+    var ok = function (h) { return h && /^\d{4}-\d{2}-\d{2}$/.test(h.date || ''); }, ids = Object.keys(H);
+    ids.forEach(function (id) { var h = H[id]; if (!ok(h) || !h.yearly) return; for (var y = +h.date.slice(0, 4); y <= U.HOLIDAY_LAST_YEAR; y++) if (!(h.skip && h.skip.indexOf(String(y)) >= 0)) PH[y + h.date.slice(4)] = h.name || 'Holiday'; });
+    ids.forEach(function (id) { var h = H[id]; if (ok(h) && !h.yearly) PH[h.date] = h.name || 'Holiday'; });
+  };
   R.state = function () { return S; };
   R.AL = function () { return AL; };
 
@@ -98,6 +106,7 @@
 
   /* ---- annual-leave ledger (section 5) ---- */
   R.computeAL = function () {
+    R.syncHolidays();
     var st = S.settings, list = [], over = {}, left = {}, used = {};
     Object.keys(S.months).forEach(function (ym) { var m = S.months[ym]; Object.keys(m).forEach(function (dd) { if (m[dd] && m[dd].k === 'AL') list.push(ym + '-' + dd); }); });
     list.sort();

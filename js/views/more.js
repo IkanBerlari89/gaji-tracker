@@ -1,4 +1,4 @@
-/* More: Rules · Settings · Sync · History · Backup */
+/* More: Settings · Holidays · Sync · History · Backup · Rules */
 (function (G) {
   'use strict';
   var Ga = G.Gaji, U = Ga.U, R = Ga.R, St = Ga.St, Sy = Ga.Sy;
@@ -6,13 +6,14 @@
   var V = Ga.V = Ga.V || {}, A = Ga.A = Ga.A || {};
   var SUB = [['rules', 'Rules'], ['settings', 'Settings'], ['sync', 'Sync'], ['history', 'History'], ['backup', 'Backup']];
 
-  var MENU = [['settings', 'gear', 'Pay and leave', 'Basic pay, raise month, annual leave, tracker start'], ['sync', 'share', 'Sync', ''], ['history', 'clock-time', 'Versions', 'Go back to an earlier save'], ['backup', 'floppy-disk-save', 'Backup', 'Export for Excel, restore, clear this device'], ['rules', 'list', 'Rules and rates', 'How every ringgit is counted']];
+  var MENU = [['settings', 'gear', 'Pay and leave', 'Basic pay, raise month, annual leave, tracker start'], ['holidays', 'bookmark-star', 'Holidays and special days', ''], ['sync', 'share', 'Sync', ''], ['history', 'clock-time', 'Versions', 'Go back to an earlier save'], ['backup', 'floppy-disk-save', 'Backup', 'Export for Excel, restore, clear this device'], ['rules', 'list', 'Rules and rates', 'How every ringgit is counted']];
   V.more = function (UI) {
     var sub = UI.sub, found = MENU.filter(function (m) { return m[0] === sub; })[0];
     if (!found) {
       var catOn = Ga.cat && Ga.cat.on();
       return '<div class="stack narrow"><section class="card menu">' + MENU.map(function (m) {
-        var desc = m[0] === 'sync' ? (Sy.ready() ? 'GitHub · ' + esc(Sy.status.msg || 'connected') : 'Not set up yet. Phone and laptop share one data set.') : m[3];
+        var yr = U.today().y, nHol = m[0] === 'holidays' ? V.holidaysIn(yr).length : 0;
+        var desc = m[0] === 'sync' ? (Sy.ready() ? 'GitHub · ' + esc(Sy.status.msg || 'connected') : 'Not set up yet. Phone and laptop share one data set.') : m[0] === 'holidays' ? nHol + ' day' + (nHol === 1 ? '' : 's') + ' in ' + yr + ' · worked = 2×' : m[3];
         return '<button class="mitem" data-sub="' + m[0] + '"><span class="mi"><i class="ic ic-' + m[1] + '"></i></span><span><b>' + m[2] + '</b><span>' + desc + '</span></span></button>';
       }).join('') + '</section>' +
         '<section class="card"><h2 style="margin-bottom:14px">Look and feel</h2><div class="stack" style="gap:14px">' +
@@ -20,7 +21,7 @@
         '<div class="row" style="justify-content:space-between"><div><b>Pixel cat</b><p class="tiny muted">Walks along the bottom. Tap it.</p></div><div class="seg"><button data-cat="1" aria-pressed="' + !!catOn + '">On</button><button data-cat="0" aria-pressed="' + !catOn + '">Off</button></div></div></div></section></div>';
     }
     return '<div class="stack' + (sub === 'rules' ? '' : ' narrow') + '"><button class="back" data-sub="menu">' + Ga.IC.left + 'More</button>' +
-      (sub === 'settings' ? settings(UI) : sub === 'sync' ? sync(UI) : sub === 'history' ? history(UI) : sub === 'backup' ? backup(UI) : rules(UI)) + '</div>';
+      (sub === 'settings' ? settings(UI) : sub === 'holidays' ? holidays(UI) : sub === 'sync' ? sync(UI) : sub === 'history' ? history(UI) : sub === 'backup' ? backup(UI) : rules(UI)) + '</div>';
   };
 
   function rules(UI) {
@@ -38,9 +39,122 @@
       '<p>Unpaid leave (UPL, or AL with no balance) is charged per calendar day: weekday 1 day, Saturday ½ day, Sunday nothing (Sep 2026 payslip: Sat + Mon + Tue = 2.5 days).</p>' +
       '<p>The 1st half has no deductions. EPF, SOCSO, EIS and SKBBK all come off the 2nd half.</p></div></section></div>';
     h += '<section class="card"><h2 style="margin-bottom:8px">Deductions (monthly, 2nd half)</h2><dl class="kv"><dt>EPF 11%</dt><dd class="small">of (basic − unpaid), rounded up to the RM20 band</dd><dt>SOCSO 0.5%</dt><dd class="small">of the RM100 band midpoint of gross</dd><dt>EIS 0.2%</dt><dd class="small">same band as SOCSO</dd><dt>SKBBK 0.75%</dt><dd class="small">of gross' + (st.skbbk ? '' : ' · off') + '</dd><dt>PCB</dt><dd class="small">not included</dd></dl></section>';
-    h += '<section class="card"><h2 style="margin-bottom:8px">Public holidays (statutory, Johor)</h2><div class="tbl-wrap"><table><tbody>' + Object.keys(PH).filter(function (d) { return d.slice(0, 4) === String(p.y); }).map(function (d) { var q = d.split('-'); return '<tr><td>' + (+q[2]) + ' ' + MON3[+q[1] - 1] + ' ' + q[0] + '</td><td>' + PH[d] + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
+    h += '<section class="card"><div class="card-h"><h2>Holidays in ' + p.y + '</h2><button class="btn ghost sm" data-sub="holidays">Edit my list</button></div><div class="tbl-wrap"><table><tbody>' + Object.keys(PH).filter(function (d) { return d.slice(0, 4) === String(p.y); }).map(function (d) { var q = d.split('-'); return '<tr><td>' + (+q[2]) + ' ' + MON3[+q[1] - 1] + ' ' + q[0] + '</td><td>' + PH[d] + '</td></tr>'; }).join('') + '</tbody></table></div></section>';
     return h;
   }
+
+  /* ---- Holidays and special days: the user's own list (S.holidays). Worked on one of these = 2×; not worked = normal pay. ---- */
+  var HT = U.HOLIDAY_TYPES;
+  function holType(t) { return HT.filter(function (x) { return x[0] === t; })[0] || HT[HT.length - 1]; }
+  function holDay(iso) { var y = +iso.slice(0, 4), m = +iso.slice(5, 7), d = +iso.slice(8, 10); return { y: y, m: m, d: d, dow: new Date(y, m - 1, d).getDay() }; }
+  function holNice(iso) { var q = holDay(iso); return U.DOWL[q.dow] + ', ' + q.d + ' ' + MON3[q.m - 1] + ' ' + q.y; }
+  var isIso = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(s || ''); };
+  /* Every listed day that falls in one year, in date order: [{ iso, id, h }]. A yearly entry repeats from its own year on, minus skipped years. */
+  V.holidaysIn = function (year) {
+    var H = St.S.holidays || {}, out = [];
+    Object.keys(H).forEach(function (id) {
+      var h = H[id]; if (!h || !isIso(h.date)) return; var y0 = +h.date.slice(0, 4);
+      if (h.yearly) { if (year >= y0 && !(h.skip && h.skip.indexOf(String(year)) >= 0)) out.push({ iso: year + h.date.slice(4), id: id, h: h }); }
+      else if (y0 === year) out.push({ iso: h.date, id: id, h: h });
+    });
+    return out.sort(function (a, b) { return a.iso < b.iso ? -1 : a.iso > b.iso ? 1 : 0; });
+  };
+  function holForm(UI) {
+    var f = UI.hol, year = f.year, have = {}, t = holType(f.type);
+    V.holidaysIn(year).forEach(function (x) { have[x.h.type] = 1; });
+    var clash = isIso(f.date) ? ((St.S.holidays[f.date] || {}).name || U.PH[f.date] || '') : '';
+    var hint = f.type === 'agong' ? 'Usually the first Monday of June. Pick the date your company gives.' : f.type === 'state' ? 'Johor: usually 23 March. Pick the date your company gives.' : f.type === 'custom' ? 'Any name: Hari Raya, Christmas, a company day off, an event.' : 'Fixed date, the same every year.';
+    var h = '<section class="card"><h2 style="margin-bottom:4px">Add a day</h2><p class="tiny muted" style="margin-bottom:12px">Nothing is added for you. Pick a kind, check the date, then add it.</p><div class="hol-types" role="group" aria-label="Kind of day">';
+    HT.forEach(function (x) {
+      h += '<button class="htype' + (x[0] !== 'custom' && have[x[0]] ? ' done' : '') + '" data-holtype="' + x[0] + '" aria-pressed="' + (f.type === x[0]) + '">' + (x[0] === 'custom' ? 'Custom' : esc(x[1])) +
+        '<small>' + (x[0] === 'custom' ? 'your own name' : x[2] ? (+x[2].slice(3)) + ' ' + MON3[+x[2].slice(0, 2) - 1] : 'date varies') + (x[0] !== 'custom' && have[x[0]] ? ' · added for ' + year : '') + '</small></button>';
+    });
+    h += '</div><div class="row"><div class="field" style="flex:2 1 200px"><label for="hName">Name</label><input id="hName" value="' + esc(f.name) + '" placeholder="' + (f.type === 'custom' ? 'e.g. Hari Raya Aidilfitri' : esc(t[1])) + '" maxlength="40"></div>' +
+      '<div class="field" style="flex:1 1 150px"><label for="hDate">Date</label><input id="hDate" type="date" value="' + esc(f.date) + '"></div></div>' +
+      '<p class="tiny muted" style="margin:8px 0 12px">' + (isIso(f.date) ? '<b style="color:var(--ink)">' + holNice(f.date) + '</b> · ' : '') + (clash ? '<b style="color:var(--bad)">already in your list as ' + esc(clash) + '.</b> Tap it under My days to change it.' : hint) + '</p>' +
+      '<div class="row" style="justify-content:space-between;flex-wrap:nowrap;margin-bottom:14px"><div><b>Every year</b><p class="tiny muted">Repeats on the same date each year.</p></div><div class="seg"><button data-holyearly="1" aria-pressed="' + !!f.yearly + '">On</button><button data-holyearly="0" aria-pressed="' + !f.yearly + '">Off</button></div></div>' +
+      '<button class="btn primary block" data-act="holAdd"' + (clash ? ' disabled' : '') + '>Add to my list</button></section>';
+    return h;
+  }
+  function holList(UI) {
+    var year = UI.hol.year, list = V.holidaysIn(year), today = R.todayIso(), r = R.rates(today.slice(0, 7));
+    var h = '<section class="card"><div class="card-h"><h2>My days</h2><div class="yr" role="group" aria-label="Year"><button data-holyear="-1" aria-label="Previous year"' + (year <= 2025 ? ' disabled' : '') + '>‹</button><b>' + year + '</b><button data-holyear="1" aria-label="Next year"' + (year >= U.HOLIDAY_LAST_YEAR ? ' disabled' : '') + '>›</button></div></div>';
+    if (!list.length) h += '<div class="empty">No days in ' + year + ' yet. Add one above.</div>';
+    else {
+      h += '<div class="hol-list">';
+      var nextIso = (list.filter(function (x) { return x.iso >= today; })[0] || {}).iso, t = holDay(today);
+      list.forEach(function (x) {
+        var q = holDay(x.iso), e = (St.S.months[x.iso.slice(0, 7)] || {})[x.iso.slice(8)], worked = e && (e.k === 'W' || e.k === 'X2'), past = x.iso < today;
+        var away = Math.round((new Date(q.y, q.m - 1, q.d) - new Date(t.y, t.m - 1, t.d)) / 864e5);
+        h += '<button class="hrow' + (x.iso < today ? ' past' : '') + '" data-holedit="' + esc(x.id) + '" data-holiso="' + x.iso + '" aria-label="' + esc(x.h.name) + ', ' + holNice(x.iso) + '. Edit or delete.">' +
+          '<span class="hdate"><b>' + q.d + '</b><i>' + MON3[q.m - 1].toUpperCase() + '</i></span>' +
+          '<span class="hinfo"><b>' + esc(x.h.name) + '</b><span>' + U.DOWL[q.dow] + (x.h.yearly ? ' · every year' : '') + (q.dow === 0 ? ' · a Sunday, already 2×' : '') + (past ? ' · passed' : '') + '</span>' +
+          (worked ? '<span class="chip good">worked · 2×</span>' : x.iso === nextIso ? '<span class="chip accent">' + (away === 0 ? 'today' : away === 1 ? 'tomorrow' : 'next · in ' + away + ' days') + '</span>' : '') + '</span>' +
+          '<span class="hedit">Edit</span></button>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="note" style="margin-top:12px"><b>How these days count.</b> Not working: normal pay, nothing to fill in. Working: fill the day on Home and it counts as 8 h at 2× (RM' + fm(8 * r.r20) + '). The Calendar shows a flag on each one.</div></section>';
+    return h;
+  }
+  function holidays(UI) {
+    if (!UI.hol.yearSet) { UI.hol.yearSet = true; var t0 = R.todayIso(), y = +t0.slice(0, 4); if (!V.holidaysIn(y).some(function (x) { return x.iso >= t0; }) && V.holidaysIn(y + 1).length) UI.hol.year = y + 1; }
+    return holList(UI) + holForm(UI);
+  }   // the list comes first: checking it is the common job
+
+  /* form state lives in UI.hol so a re-render keeps what was typed */
+  A.holRead = function (UI) { var n = document.getElementById('hName'), d = document.getElementById('hDate'); if (n) UI.hol.name = n.value.trim(); if (d) UI.hol.date = d.value; };
+  A.holPick = function (UI, type) {
+    A.holRead(UI);
+    var f = UI.hol, t = holType(type); f.type = t[0];
+    if (t[0] !== 'custom') f.name = t[1]; else if (HT.some(function (x) { return x[1] === f.name; })) f.name = '';
+    f.date = t[2] ? f.year + '-' + t[2] : (t[0] === 'custom' ? f.date : '');
+    f.yearly = !!t[2];
+    Ga.render();
+    var el = document.getElementById(t[2] || f.name ? 'hDate' : 'hName'); if (el && !t[2]) el.focus();
+  };
+  A.holAdd = function (UI) {
+    A.holRead(UI);
+    var f = UI.hol, H = St.S.holidays;
+    if (!f.name) { Ga.toast('Give the day a name first'); return; }
+    if (!isIso(f.date)) { Ga.toast('Pick the date first'); return; }
+    if (H[f.date]) { Ga.toast(holNice(f.date) + ' is already in your list: ' + H[f.date].name); return; }
+    if (U.PH[f.date]) { Ga.toast(holNice(f.date) + ' is already ' + U.PH[f.date]); return; }
+    H[f.date] = { date: f.date, name: f.name, type: f.type, yearly: !!f.yearly };
+    St.touch('holidays/' + f.date, 'Holiday: ' + f.name + ' ' + f.date);
+    f.year = +f.date.slice(0, 4); var added = holNice(f.date) + ' · ' + f.name;
+    f.type = 'custom'; f.name = ''; f.date = ''; f.yearly = false;
+    Ga.render(); Ga.toast('Added ' + added);
+  };
+  /* Edit or remove one listed day. iso is the occurrence that was tapped (matters for yearly entries). */
+  A.openHoliday = function (UI, id, iso) {
+    var H = St.S.holidays, h = H[id]; if (!h) return;
+    var yearly = !!h.yearly, yr = iso.slice(0, 4), armed = false;
+    Ga.sheet('<div class="sheet-h"><div><div class="eyebrow">' + holNice(iso) + '</div><h2 id="hoT" style="font-size:20px">' + esc(h.name) + '</h2></div><button class="icon-btn" data-close="1" aria-label="Close">' + Ga.IC.x + '</button></div><div class="stack">' +
+      '<div class="row"><div class="field" style="flex:2 1 200px"><label for="heName">Name</label><input id="heName" value="' + esc(h.name) + '" maxlength="40"></div><div class="field" style="flex:1 1 150px"><label for="heDate">' + (yearly ? 'Date (first year)' : 'Date') + '</label><input id="heDate" type="date" value="' + esc(h.date) + '"></div></div>' +
+      '<div class="row" style="justify-content:space-between"><div><b>Every year</b><p class="tiny muted">Repeats on the same date each year.</p></div><div class="seg" id="heYr"><button data-v="1" aria-pressed="' + yearly + '">On</button><button data-v="0" aria-pressed="' + !yearly + '">Off</button></div></div>' +
+      (h.skip && h.skip.length ? '<p class="small muted">Skipped: ' + esc(h.skip.slice().sort().join(', ')) + ' · <button class="link" id="heUnskip">bring back</button></p>' : '') +
+      '<div class="row"><button class="btn primary" id="heSave" style="flex:1">Save</button>' + (yearly ? '<button class="btn" id="heSkip">Skip ' + yr + ' only</button>' : '') + '<button class="btn danger" id="heDel">' + (yearly ? 'Delete all years' : 'Delete') + '</button></div></div>', 'hoT');
+    document.getElementById('heYr').onclick = function (ev) { var b = ev.target.closest('[data-v]'); if (!b) return; yearly = b.dataset.v === '1'; this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', (x.dataset.v === '1') === yearly); }); };
+    document.getElementById('heSave').onclick = function () {
+      var name = document.getElementById('heName').value.trim(), date = document.getElementById('heDate').value, paths = ['holidays/' + id];
+      if (!name) { Ga.toast('Give the day a name'); return; }
+      if (!isIso(date)) { Ga.toast('Pick the date'); return; }
+      if (date !== id && H[date]) { Ga.toast(holNice(date) + ' is already in your list: ' + H[date].name); return; }
+      var next = { date: date, name: name, type: h.type || 'custom', yearly: yearly };
+      if (yearly && h.skip && h.skip.length && date === id) next.skip = h.skip;
+      if (date !== id) { delete H[id]; paths.push('holidays/' + date); }
+      H[date] = next; St.touch(paths, 'Holiday: ' + name + ' ' + date);
+      UI.hol.year = yearly ? UI.hol.year : +date.slice(0, 4);
+      Ga.closeLayer(); Ga.render(); Ga.toast('Saved ' + name);
+    };
+    var sk = document.getElementById('heSkip');
+    if (sk) sk.onclick = function () { h.skip = (h.skip || []).filter(function (y) { return y !== yr; }).concat([yr]); St.touch('holidays/' + id, 'Holiday: skip ' + h.name + ' in ' + yr); Ga.closeLayer(); Ga.render(); Ga.toast(h.name + ' skipped for ' + yr); };
+    var un = document.getElementById('heUnskip');
+    if (un) un.onclick = function () { delete h.skip; St.touch('holidays/' + id, 'Holiday: ' + h.name + ' back in every year'); Ga.closeLayer(); Ga.render(); Ga.toast(h.name + ' is back in every year'); };
+    var del = document.getElementById('heDel');
+    del.onclick = function () { if (!armed) { armed = true; del.textContent = 'Tap again to delete'; return; } delete H[id]; St.touch('holidays/' + id, 'Holiday: delete ' + h.name); Ga.closeLayer(); Ga.render(); Ga.toast('Deleted ' + h.name); };
+  };
 
   function settings(UI) {
     var st = St.S.settings;
@@ -69,8 +183,8 @@
       '<div class="row"><div class="field"><label for="syOwner">GitHub username</label><input id="syOwner" autocapitalize="off" autocomplete="off" value="' + esc(c.owner) + '" placeholder="username"></div><div class="field"><label for="syRepo">Private repo</label><input id="syRepo" autocapitalize="off" autocomplete="off" value="' + esc(c.repo) + '" placeholder="gaji-data"></div></div>' +
       '<div class="field"><label for="syToken">Fine-grained token (Contents: read and write, only this repo)</label><input id="syToken" type="password" autocomplete="off" value="' + esc(c.token) + '" placeholder="github_pat_…"></div>' +
       '<div class="row"><button class="btn primary" data-act="sySave">Save & test</button><button class="btn" data-act="syPull"' + (Sy.ready() ? '' : ' disabled') + '>Pull now</button><button class="btn" data-act="syPush"' + (Sy.ready() && dirty ? '' : ' disabled') + '>Push changes</button></div>' +
-      (s.error ? '<div class="note warn">' + esc(s.error) + '</div>' : '') +
-      '<div class="note"><b>How to make the token</b><br>GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token.<br>Repository access: <b>Only select repositories</b> → your private data repo.<br>Permissions → Repository permissions → <b>Contents: Read and write</b>. Expiry: up to 1 year.<br>Paste it here on each device. It is stored only in this browser.</div>' +
+      (s.state === 'error' && s.msg === 'Token rejected' ? '<div class="note warn"><b>GitHub no longer accepts this token.</b> It has expired or was deleted. Nothing is lost: your days stay on this device and upload as soon as a new token is saved here. Make one with <b>No expiration</b> (steps below) and you will not have to do this again.</div>' : s.error ? '<div class="note warn">' + esc(s.error) + '</div>' : '') +
+      '<div class="note"><b>How to make a token that never expires</b><br>1. <a href="https://github.com/settings/personal-access-tokens/new?name=Gaji+Tracker+sync&expires_in=none&contents=write" target="_blank" rel="noopener">Open GitHub’s new-token page</a> (or GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token).<br>2. Expiration: <b>No expiration</b>.<br>3. Repository access: <b>Only select repositories</b> → your private data repo.<br>4. Permissions → Repository permissions → <b>Contents: Read and write</b>.<br>5. Generate, copy, and paste it here on each device.<br>The token is kept only in this browser. App updates never remove it; it stops working only if it expires on GitHub, is deleted there, or this browser’s site data is cleared.</div>' +
       '<p class="tiny muted">Last sync: ' + (s.at ? U.fmtDate(s.at) : '—') + ' · this device: ' + Sy.deviceName() + (Sy.sha() ? ' · file ' + Sy.sha().slice(0, 7) : '') + '</p>' +
       '</div></section>';
     return h;

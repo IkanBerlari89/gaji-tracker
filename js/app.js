@@ -26,7 +26,7 @@
   var t0 = U.today(), cur = U.ymOf(t0.y, t0.m);
   var UI = Ga.UI = { tab: 'home', sub: 'menu', calList: false, plOpen: cur, exArm: false, paint: false, legend: false, folds: {}, ym: cur, brush: 'edit', heroScope: 'half', chartScope: 'half', otScope: 'half', trackDate: null, trkType: null, trkOut: null, plStart: cur, plN: 3, plTgYm: cur, plFillOpen: false, plClearArm: false, cmpOpen: false, planYm: cur,
     planA: { mt: '17:30', fr: '17:30', sa: '11:30', ph: 'rest' }, planB: { mt: '18:30', fr: '18:30', sa: '17:00', ph: 'rest' },
-    promptYm: cur, promptHalf: t0.d <= 15 ? 1 : 2, pending: null, clearArm: false, targetOpen: false, rulesOpen: false };
+    hol: { type: 'custom', name: '', date: '', yearly: false, year: t0.y }, promptYm: cur, promptHalf: t0.d <= 15 ? 1 : 2, pending: null, clearArm: false, targetOpen: false, rulesOpen: false };
 
   /* ---- helpers shared by views ---- */
   Ga.ymOptions = function (sel, wide, endYm) {
@@ -72,6 +72,7 @@
     el.className = 'sync ' + s.state;
     el.lastChild.textContent = s.state === 'synced' ? 'Synced ' + U.fmtTime(s.at) : s.msg || s.state;
     el.title = s.error || s.msg || '';
+    if (s.state === 'error' && s.msg === 'Token rejected' && !UI.tokenWarned) { UI.tokenWarned = true; Ga.toast('Sync stopped: the GitHub token expired. Your data is safe here. Open More → Sync.'); }
   }
   Sy.on(pill);
   document.getElementById('sync').onclick = function () { if (!Sy.ready()) { UI.sub = 'sync'; Ga.go('more'); return; } if (St.dirty()) Sy.push().catch(function () {}); else Sy.pull().then(function (r) { Ga.toast(r === 'updated' || r === 'merged' ? 'Updated from GitHub' : 'Up to date'); }, function () {}); };
@@ -211,6 +212,11 @@
     else if (ds.theme) { Ga.setTheme(ds.theme); Ga.render(); }
     else if (ds.today != null) { var td = U.today(), v = ds.today, ent = v === '' ? null : v.indexOf('t:') === 0 ? { k: 'W', out: v.slice(2) } : { k: v }; var old = (S.months[UI.ym] || {})[U.pad(td.d)]; if (ent && old && old.real) ent = Object.assign({}, old, ent); A.setDay(U.ymOf(td.y, td.m), td.d, ent, 'Today ' + (ent ? (ent.out || ent.k) : 'cleared')); Ga.render(); }
     else if (ds.act === 'addSlip') A.openSlip(null);
+    else if (ds.holtype) A.holPick(UI, ds.holtype);
+    else if (ds.holyearly != null) { A.holRead(UI); UI.hol.yearly = ds.holyearly === '1'; Ga.render(); }
+    else if (ds.holyear) { A.holRead(UI); UI.hol.year = Math.min(U.HOLIDAY_LAST_YEAR, Math.max(2025, UI.hol.year + +ds.holyear)); Ga.render(); }
+    else if (ds.act === 'holAdd') A.holAdd(UI);
+    else if (ds.holedit) A.openHoliday(UI, ds.holedit, ds.holiso);
     else if (ds.act === 'questSkip') { St.lsSet('gaji-quest-skip', ds.key); St.lsDel('gaji-quest-wait'); Ga.render(); }
     else if (ds.act === 'calToday') { UI.ym = cur; Ga.render(); }
     else if (ds.act === 'paint') { UI.paint = !UI.paint; UI.brush = UI.paint ? 't:18:00' : 'edit'; Ga.render(); }
@@ -256,6 +262,7 @@
     if (e.target.dataset.tgr || e.target.dataset.tgdow) { V.readTgRules(UI); return; }
     if (id === 'trkDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { var tt = U.today(), tI2 = U.iso(tt.y, tt.m, tt.d); if (v > tI2) { Ga.toast('The tracker stops at today.'); Ga.render(); return; } UI.trackDate = v; UI.trkType = null; UI.trkOut = null; Ga.render(); } }
     else if (id === 'asWk' || id === 'asSa') { var asm = St.S.settings.assume = Object.assign({}, R.DEFAULT_ASSUME, St.S.settings.assume || {}); asm[id === 'asWk' ? 'wk' : 'sa'] = v; St.touch('settings', 'Assumed clock-out'); Ga.render(); }
+    else if (id === 'hDate' || id === 'hName') { A.holRead(UI); if (id === 'hDate') Ga.render(); }
     else if (id === 'plTgYm') { UI.plTgYm = v; Ga.render(); }
     else if (id === 'trkType') { UI.trkType = v; Ga.render(); }
     else if (id === 'trkOut') { UI.trkOut = v; UI.trkType = 'W'; Ga.render(); }

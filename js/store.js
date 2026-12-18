@@ -7,7 +7,7 @@
 
   St.DEFAULTS = { basic: 0, basicBefore: 0, raiseFrom: '2026-01', skbbk: true, baseMode: 'day', alQuota: 8, alAsOf: '2026-01-01', alLeft: 0, startYm: '2026-01', trackFrom: '', assume: { wk: '17:30', sa: '13:00' }, tg: U.clone(R.DEFAULT_TG) };
 
-  var S = { settings: U.clone(St.DEFAULTS), months: {}, records: {}, targets: {}, plans: { days: {} }, meta: { stamps: {}, updatedAt: null } };
+  var S = { settings: U.clone(St.DEFAULTS), months: {}, records: {}, targets: {}, plans: { days: {} }, holidays: U.holidaySeed(), meta: { stamps: {}, updatedAt: null } };
   St.S = S;
   var listeners = [];
   St.on = function (fn) { listeners.push(fn); };
@@ -24,6 +24,7 @@
     s.settings.assume = Object.assign({}, R.DEFAULT_ASSUME, s.settings.assume || {});
     s.months = s.months || {}; s.records = s.records || {}; s.targets = s.targets || {}; s.plans = s.plans && s.plans.days ? s.plans : { days: {} };
     s.meta = s.meta || {}; s.meta.stamps = s.meta.stamps || {}; s.meta.updatedAt = s.meta.updatedAt || null;
+    if (!s.holidays || typeof s.holidays !== 'object') s.holidays = U.holidaySeed();   // data saved before the list existed starts with the built-in days
     St.quarantineFuture(s);
     return s;
   }
@@ -44,13 +45,13 @@
     if (moved) { s.meta.updatedAt = now; St._quarantined = (St._quarantined || 0) + moved; }
     return moved;
   };
-  function assign(src) { S.settings = src.settings; S.months = src.months; S.records = src.records; S.targets = src.targets; S.plans = src.plans; S.meta = src.meta; if (R.state() !== S) R.bind(S); else R.computeAL(); }
-  St.snapshot = function () { return { type: 'gaji-state', version: 2, settings: S.settings, months: S.months, records: S.records, targets: S.targets, plans: S.plans, meta: S.meta }; };
+  function assign(src) { S.settings = src.settings; S.months = src.months; S.records = src.records; S.targets = src.targets; S.plans = src.plans; S.holidays = src.holidays; S.meta = src.meta; if (R.state() !== S) R.bind(S); else R.computeAL(); }
+  St.snapshot = function () { return { type: 'gaji-state', version: 2, settings: S.settings, months: S.months, records: S.records, targets: S.targets, plans: S.plans, holidays: S.holidays, meta: S.meta }; };
   St.text = function () { return JSON.stringify(St.snapshot(), null, 1); };
   St.isSetUp = function () { return +S.settings.basic > 0; };
 
   /* ---- paths ---- */
-  // 'settings' | 'months/2026-10/21' | 'records/2026-10-2' | 'targets/2026-11'
+  // 'settings' | 'months/2026-10/21' | 'records/2026-10-2' | 'targets/2026-11' | 'holidays/2026-05-01'
   St.get = function (s, path) {
     var p = path.split('/');
     if (p[0] === 'settings') return s.settings;
@@ -75,6 +76,7 @@
     Object.keys(s.plans.days).forEach(function (ym) { Object.keys(s.plans.days[ym]).forEach(function (d) { out.push('plans/' + ym + '/' + d); }); });
     Object.keys(s.records).forEach(function (k) { out.push('records/' + k); });
     Object.keys(s.targets).forEach(function (k) { out.push('targets/' + k); });
+    Object.keys(s.holidays || {}).forEach(function (k) { out.push('holidays/' + k); });
     Object.keys(s.meta.stamps || {}).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); });
     return out;
   };
@@ -102,7 +104,7 @@
   /* ---- merge: newest stamp wins per path; paths without stamps on either side keep the remote value ---- */
   St.merge = function (local, remote) {
     local = fix(U.clone(local)); remote = fix(U.clone(remote));
-    var out = fix({ settings: remote.settings, months: remote.months, records: remote.records, targets: remote.targets, plans: remote.plans, meta: { stamps: Object.assign({}, remote.meta.stamps), updatedAt: null } });
+    var out = fix({ settings: remote.settings, months: remote.months, records: remote.records, targets: remote.targets, plans: remote.plans, holidays: remote.holidays, meta: { stamps: Object.assign({}, remote.meta.stamps), updatedAt: null } });
     var paths = {};
     St.allPaths(local).concat(St.allPaths(remote)).forEach(function (p) { paths[p] = 1; });
     Object.keys(paths).forEach(function (p) {
@@ -118,7 +120,7 @@
   St.mergeIn = function (remote) { var m = St.merge(St.snapshot(), remote); assign(m); St.persist(); emit('replace'); return m; };
 
   /* ---- backups (old gaji-backup v2 files from gaji-tracker.html are accepted as-is) ---- */
-  St.backupText = function () { return JSON.stringify({ type: 'gaji-backup', version: 3, exportedAt: U.nowIso(), settings: S.settings, months: S.months, records: S.records, targets: S.targets, plans: S.plans, meta: S.meta }, null, 1); };
+  St.backupText = function () { return JSON.stringify({ type: 'gaji-backup', version: 3, exportedAt: U.nowIso(), settings: S.settings, months: S.months, records: S.records, targets: S.targets, plans: S.plans, holidays: S.holidays, meta: S.meta }, null, 1); };
   St.restore = function (o) {
     if (!o || (!o.months && !o.records && !o.settings)) return 'That backup is empty.';
     var paths = [];
@@ -127,6 +129,7 @@
     if (o.settings) { var keep = { basic: S.settings.basic, basicBefore: S.settings.basicBefore, raiseFrom: S.settings.raiseFrom }; S.settings = Object.assign({}, St.DEFAULTS, o.settings); if (!(+o.settings.basic > 0)) Object.assign(S.settings, keep); S.settings.tg = Object.assign({}, R.DEFAULT_TG, S.settings.tg || {}); paths.push('settings'); }
     if (o.targets) { Object.keys(o.targets).forEach(function (k) { S.targets[k] = o.targets[k]; paths.push('targets/' + k); }); }
     if (o.plans && o.plans.days) { Object.keys(o.plans.days).forEach(function (ym) { S.plans.days[ym] = o.plans.days[ym]; Object.keys(o.plans.days[ym]).forEach(function (d) { paths.push('plans/' + ym + '/' + d); }); }); }
+    if (o.holidays && typeof o.holidays === 'object') { Object.keys(o.holidays).forEach(function (k) { S.holidays[k] = o.holidays[k]; paths.push('holidays/' + k); }); }
     St.touch(paths, 'Restore backup');
     return null;
   };

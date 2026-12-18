@@ -8,6 +8,17 @@
     '2026-03-23': "Sultan of Johor's Birthday", '2026-05-01': 'Labour Day', '2026-06-01': "Agong's Birthday", '2026-08-31': 'Merdeka Day', '2026-09-16': 'Malaysia Day',
     '2027-03-23': "Sultan of Johor's Birthday", '2027-05-01': 'Labour Day', '2027-06-07': "Agong's Birthday", '2027-08-31': 'Merdeka Day', '2027-09-16': 'Malaysia Day'
   };
+  /* Holidays are the user's own list (More → Holidays, stored in state.holidays). U.PH above is only the map the rules read:
+     it is rebuilt from that list (R.syncHolidays). Below: the kinds offered when adding a day, and the entries a new list starts with. */
+  U.HOLIDAY_TYPES = [['labour', 'Hari Pekerja', '05-01'], ['merdeka', 'Hari Kebangsaan (Merdeka)', '08-31'], ['malaysia', 'Hari Malaysia', '09-16'], ['agong', 'Hari Keputeraan YDP Agong', ''], ['state', 'Hari Keputeraan Sultan Johor', ''], ['custom', 'Custom', '']];
+  U.HOLIDAY_LAST_YEAR = 2030;
+  U.holidaySeed = function () {
+    var o = {}, add = function (d, n, t, y) { o[d] = { date: d, name: n, type: t, yearly: !!y }; };
+    add('2026-05-01', 'Hari Pekerja', 'labour', 1); add('2026-08-31', 'Hari Kebangsaan (Merdeka)', 'merdeka', 1); add('2026-09-16', 'Hari Malaysia', 'malaysia', 1);
+    add('2026-03-23', 'Hari Keputeraan Sultan Johor', 'state'); add('2027-03-23', 'Hari Keputeraan Sultan Johor', 'state');
+    add('2026-06-01', 'Hari Keputeraan YDP Agong', 'agong'); add('2027-06-07', 'Hari Keputeraan YDP Agong', 'agong');
+    return o;
+  };
   U.MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   U.MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   U.DOW3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
