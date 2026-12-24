@@ -45,9 +45,9 @@
       '    {"date": "' + iso(p.y, p.m, from) + '", "day": "Monday", "in": "07:41", "out": "18:32", "paid_hours": 10.00, "adjust_hours": 0.00, "remark": null, "status": "work"}\n' +
       '  ],\n' +
       '  "payslip": {\n' +
-      '    "basic": 1950.00,\n' +
-      '    "ot15_rate": 28.13, "ot15_hours": 5.50, "ot15_amount": 154.72,\n' +
-      '    "ot20_rate": 37.50, "ot20_hours": 0.00, "ot20_amount": 0.00,\n' +
+      '    "basic": 1000.00,\n' +
+      '    "ot15_rate": 14.42, "ot15_hours": 5.50, "ot15_amount": 79.31,\n' +
+      '    "ot20_rate": 19.23, "ot20_hours": 0.00, "ot20_amount": 0.00,\n' +
       '    "allowance": 0.00,\n' +
       '    "unpaid_days": 0.00, "unpaid_amount": 0.00,\n' +
       '    "total_earnings": 0.00,\n' +

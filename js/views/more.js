@@ -6,14 +6,14 @@
   var V = Ga.V = Ga.V || {}, A = Ga.A = Ga.A || {};
   var SUB = [['rules', 'Rules'], ['settings', 'Settings'], ['sync', 'Sync'], ['history', 'History'], ['backup', 'Backup']];
 
-  var MENU = [['settings', 'gear', 'Pay and leave', 'Basic pay, raise month, annual leave, tracker start'], ['holidays', 'bookmark-star', 'Holidays and special days', ''], ['sync', 'share', 'Sync', ''], ['history', 'clock-time', 'Versions', 'Go back to an earlier save'], ['backup', 'floppy-disk-save', 'Backup', 'Export for Excel, restore, clear this device'], ['rules', 'list', 'Rules and rates', 'How every ringgit is counted']];
+  var MENU = [['settings', 'gear', 'Pay and leave', 'Basic pay, raise month, annual leave, tracker start'], ['holidays', 'bookmark-star', 'Holidays and special days', ''], ['sync', 'share', 'My private link', ''], ['history', 'clock-time', 'Versions', 'Go back to an earlier save'], ['backup', 'floppy-disk-save', 'Backup', 'Export for Excel, restore, clear this device'], ['rules', 'list', 'Rules and rates', 'How every ringgit is counted']];
   V.more = function (UI) {
     var sub = UI.sub, found = MENU.filter(function (m) { return m[0] === sub; })[0];
     if (!found) {
       var catOn = Ga.cat && Ga.cat.on();
       return '<div class="stack narrow"><section class="card menu">' + MENU.map(function (m) {
         var yr = U.today().y, nHol = m[0] === 'holidays' ? V.holidaysIn(yr).length : 0;
-        var desc = m[0] === 'sync' ? (Sy.ready() ? 'GitHub · ' + esc(Sy.status.msg || 'connected') : 'Not set up yet. Phone and laptop share one data set.') : m[0] === 'holidays' ? nHol + ' day' + (nHol === 1 ? '' : 's') + ' in ' + yr + ' · worked = 2×' : m[3];
+        var desc = m[0] === 'sync' ? (Sy.ready() ? 'GitHub · ' + esc(Sy.status.msg || 'connected') : (Sy.hasKey() ? 'Ready to copy' : 'Open your data anywhere, no login, no token')) : m[0] === 'holidays' ? nHol + ' day' + (nHol === 1 ? '' : 's') + ' in ' + yr + ' · worked = 2×' : m[3];
         return '<button class="mitem" data-sub="' + m[0] + '"><span class="mi"><i class="ic ic-' + m[1] + '"></i></span><span><b>' + m[2] + '</b><span>' + desc + '</span></span></button>';
       }).join('') + '</section>' +
         '<section class="card"><h2 style="margin-bottom:14px">Look and feel</h2><div class="stack" style="gap:14px">' +
@@ -175,26 +175,36 @@
     ['setAlLeft', 'setAlQuota', 'setAlAsOf'].forEach(function (id) { document.getElementById(id).onchange = al; });
   };
 
+  /* One link that opens the app with the user's data on any device. The key inside it is a GitHub token, set once and never typed again. */
   function sync(UI) {
-    var c = Sy.cfg, s = Sy.status, dirty = St.dirty();
-    var h = '<section class="card"><div class="card-h"><h2>Sync with GitHub</h2><span class="chip ' + (s.state === 'synced' ? 'good' : s.state === 'error' ? 'bad' : s.state === 'nosetup' ? '' : 'amber') + '">' + esc(s.msg || s.state) + '</span></div>' +
-      '<p class="small muted" style="margin-bottom:12px">Your data lives in a <b>private</b> GitHub repo as <code>state.json</code>. Every change is a commit, so the phone and the laptop always see the same thing and you can go back to any version.</p>' +
-      '<div class="stack">' +
-      '<div class="row"><div class="field"><label for="syOwner">GitHub username</label><input id="syOwner" autocapitalize="off" autocomplete="off" value="' + esc(c.owner) + '" placeholder="username"></div><div class="field"><label for="syRepo">Private repo</label><input id="syRepo" autocapitalize="off" autocomplete="off" value="' + esc(c.repo) + '" placeholder="gaji-data"></div></div>' +
-      '<div class="field"><label for="syToken">Fine-grained token (Contents: read and write, only this repo)</label><input id="syToken" type="password" autocomplete="off" value="' + esc(c.token) + '" placeholder="github_pat_…"></div>' +
-      '<div class="row"><button class="btn primary" data-act="sySave">Save & test</button><button class="btn" data-act="syPull"' + (Sy.ready() ? '' : ' disabled') + '>Pull now</button><button class="btn" data-act="syPush"' + (Sy.ready() && dirty ? '' : ' disabled') + '>Push changes</button></div>' +
-      (s.state === 'error' && s.msg === 'Token rejected' ? '<div class="note warn"><b>GitHub no longer accepts this token.</b> It has expired or was deleted. Nothing is lost: your days stay on this device and upload as soon as a new token is saved here. Make one with <b>No expiration</b> (steps below) and you will not have to do this again.</div>' : s.error ? '<div class="note warn">' + esc(s.error) + '</div>' : '') +
-      '<div class="note"><b>How to make a token that never expires</b><br>1. <a href="https://github.com/settings/personal-access-tokens/new?name=Gaji+Tracker+sync&expires_in=none&contents=write" target="_blank" rel="noopener">Open GitHub’s new-token page</a> (or GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token).<br>2. Expiration: <b>No expiration</b>.<br>3. Repository access: <b>Only select repositories</b> → your private data repo.<br>4. Permissions → Repository permissions → <b>Contents: Read and write</b>.<br>5. Generate, copy, and paste it here on each device.<br>The token is kept only in this browser. App updates never remove it; it stops working only if it expires on GitHub, is deleted there, or this browser’s site data is cleared.</div>' +
-      '<p class="tiny muted">Last sync: ' + (s.at ? U.fmtDate(s.at) : '—') + ' · this device: ' + Sy.deviceName() + (Sy.sha() ? ' · file ' + Sy.sha().slice(0, 7) : '') + '</p>' +
-      '</div></section>';
-    return h;
+    var c = Sy.cfg, s = Sy.status, h, local = !Sy.live ? '<div class="note"><b>This is the preview on localhost.</b> The page works, but it does not connect to GitHub from here.</div>' : '';
+    if (Sy.hasKey() && !UI.linkNew) {
+      var l = Sy.link(), bare = l.slice(0, l.indexOf('#k=') + 3), bad = s.state === 'error' && s.msg === 'Link stopped working';
+      h = '<section class="card"><div class="card-h"><h2>My private link</h2><span class="chip ' + (bad ? 'bad' : Sy.ready() ? 'good' : '') + '">' + esc(Sy.ready() ? s.msg || 'Connected' : 'Not connected here') + '</span></div><div class="stack">' +
+        (bad ? '<div class="note warn"><b>GitHub no longer accepts the key in this link.</b> Nothing is lost: your days are still on this device. Make a new link below.</div>' : '<p class="small">Open it on any phone or laptop and your data is there. Once is enough: that device stays connected.</p>') +
+        '<div class="plink"><span>' + esc(bare) + '</span><b>••••••••••••</b></div>' +
+        '<div class="row"><button class="btn primary" data-act="linkCopy" style="flex:1">Copy my link</button><button class="btn" data-act="linkShare">Send to my phone</button></div>' +
+        '<div class="note warn"><b>Treat it like a house key.</b> Anyone who has this link can see and change your pay. Send it only to yourself.</div>' + local +
+        (Sy.ready() ? '<div class="row"><button class="btn sm" data-act="syPull">Load the latest now</button>' + (St.dirty() ? '<button class="btn sm" data-act="syPush">Save changes now</button>' : '') + '</div>' : '') +
+        '<p class="tiny muted">Link lost or shared by mistake? Delete the key called “Gaji Tracker” on <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">GitHub</a> and the link stops working everywhere, then <button class="link" data-act="linkNew">make a new one</button>.</p></div></section>';
+      return h;
+    }
+    return '<section class="card"><h2 style="margin-bottom:6px">Make my private link</h2><p class="small muted" style="margin-bottom:12px">You do this once. After that you only ever use the link: no token to keep, nothing to renew.</p><div class="stack">' +
+      '<div class="note"><b>1. Make a key on GitHub that never expires.</b><br><a href="https://github.com/settings/personal-access-tokens/new?name=Gaji+Tracker&expires_in=none&contents=write" target="_blank" rel="noopener">Open GitHub’s page</a>, then check: Expiration is <b>No expiration</b>; Repository access is <b>Only select repositories</b> → your private data repo; Permissions → Contents is <b>Read and write</b>. Press Generate and copy it.</div>' +
+      '<div class="row"><div class="field"><label for="syOwner">GitHub username</label><input id="syOwner" autocapitalize="off" autocomplete="off" value="' + esc(c.owner) + '"></div><div class="field"><label for="syRepo">Private data repo</label><input id="syRepo" autocapitalize="off" autocomplete="off" value="' + esc(c.repo || 'gaji-data') + '"></div></div>' +
+      '<div class="field"><label for="syToken">2. Paste the key here, one last time</label><input id="syToken" type="password" autocomplete="off" value="" placeholder="github_pat_…"></div>' +
+      '<button class="btn primary block" data-act="sySave">Make my link</button>' + local + '</div></section>';
   }
+  A.linkCopy = function () { var l = Sy.link(), ok = function () { Ga.toast('Link copied. Keep it to yourself.'); }; try { navigator.clipboard.writeText(l).then(ok, function () { A.linkShow(l); }); } catch (e) { A.linkShow(l); } };
+  A.linkShare = function () { var l = Sy.link(); if (navigator.share) navigator.share({ title: 'Gaji Tracker', url: l }).catch(function () {}); else A.linkCopy(); };
+  A.linkShow = function (l) { Ga.sheet('<div class="sheet-h"><h2>My private link</h2><button class="icon-btn" data-close="1" aria-label="Close">' + Ga.IC.x + '</button></div><p class="small muted" style="margin-bottom:8px">Copying was blocked here. Select the link and copy it.</p><textarea rows="4" readonly style="width:100%">' + esc(l) + '</textarea>'); };
   A.sySave = function () {
     var o = document.getElementById('syOwner').value.trim(), r = document.getElementById('syRepo').value.trim(), t = document.getElementById('syToken').value.trim();
-    Sy.saveCfg({ owner: o, repo: r, token: t });
-    if (!Sy.ready()) { Ga.render(); Ga.toast('Fill in all three fields'); return; }
-    Ga.toast('Testing…');
-    Sy.test().then(function (x) { if (!x.priv) Ga.toast('Connected, but ' + x.name + ' is PUBLIC. Make it private.'); else Ga.toast('Connected to ' + x.name); return Sy.pull(); }).then(function () { Ga.render(); }, function (e) { Ga.render(); Ga.toast('Could not connect: ' + e.message); });
+    if (!o || !r || !t) { Ga.toast('Fill in all three boxes'); return; }
+    Sy.saveCfg({ owner: o, repo: r, token: t }); Ga.UI.linkNew = false;
+    if (!Sy.ready()) { Ga.render(); Ga.toast('Link made'); return; }
+    Ga.toast('Checking…');
+    Sy.test().then(function (x) { if (!x.priv) Ga.toast('Connected, but ' + x.name + ' is PUBLIC. Make it private.'); else Ga.toast('Link ready'); return Sy.pull(); }).then(function () { Ga.render(); }, function (e) { Ga.render(); Ga.toast('GitHub did not accept that key: ' + e.message); });
   };
 
   function history(UI) {

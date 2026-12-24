@@ -134,7 +134,7 @@
       var t = document.getElementById('dType').value, o = document.getElementById('dOut').value; document.getElementById('dOut').disabled = t !== 'W';
       document.querySelectorAll('#dQuick button').forEach(function (b) { b.setAttribute('aria-pressed', t === 'W' && b.dataset.q === o); });
       var cc = R.dayCalc(ym, d, t === '' ? null : t === 'W' ? { k: 'W', out: o } : { k: t });
-      document.getElementById('dRes').innerHTML = '<dt>OT 1.5×</dt><dd>' + fh(cc.ot) + ' h · RM' + fm(cc.otAmt) + '</dd>' + (cc.ot2 ? '<dt>OT 2×</dt><dd>' + fh(cc.ot2) + ' h · RM' + fm(cc.x2Amt) + '</dd>' : '') + (cc.up ? '<dt>Unpaid</dt><dd>−RM' + fm(cc.upAmt) + '</dd>' : '') + '<div class="sep"></div><dt>Day total</dt><dd class="big">RM' + fm(cc.total) + '</dd>';
+      document.getElementById('dRes').innerHTML = '<dt>Base pay</dt><dd>RM' + fm(cc.base) + '</dd><dt>OT 1.5×</dt><dd>' + fh(cc.ot) + ' h · RM' + fm(cc.otAmt) + '</dd>' + (cc.ot2 ? '<dt>OT 2×</dt><dd>' + fh(cc.ot2) + ' h · RM' + fm(cc.x2Amt) + '</dd>' : '') + (cc.up ? '<dt>Unpaid</dt><dd>−RM' + fm(cc.upAmt) + '</dd>' : '') + '<div class="sep"></div><dt>Day total</dt><dd class="big">RM' + fm(cc.total) + '</dd>';
     };
     document.getElementById('dType').onchange = upd; document.getElementById('dOut').oninput = upd; upd();
     document.getElementById('dQuick').onclick = function (ev) { var b = ev.target.closest('[data-q]'); if (!b) return; document.getElementById('dType').value = 'W'; document.getElementById('dOut').value = b.dataset.q; upd(); };

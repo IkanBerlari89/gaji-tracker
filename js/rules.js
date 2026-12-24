@@ -25,6 +25,8 @@
 
   /* ---- rates (section 2) ---- */
   R.basicFor = function (ym) { var st = S.settings; return ym >= st.raiseFrom ? +st.basic : +(st.basicBefore || st.basic); };
+  /* Coin colour of a day's OT. Weekday: out 18:00 = bronze, 18:30 or later = gold. Saturday: to 13:30 = bronze, afternoon = gold, 17:00 or later = ruby. Colour only, never the pay. */
+  R.coinTier = function (ot, type) { return type === 'SA' ? (ot >= 5 ? 'ruby' : ot > 2 ? 'gold' : 'bronze') : ot >= 1 ? 'gold' : 'bronze'; };
   R.rates = function (ym) { var b = R.basicFor(ym), h = b / 26 / 8, p = parseYm(ym); return { basic: b, hour: r2(h), r15: r2(h * 1.5), r20: r2(h * 2), day: b / 26, unpaid: b / daysIn(p.y, p.m) }; };
   R.epfFor = function (w) { if (w <= 0) return 0; return Math.ceil(Math.ceil(w / 20) * 20 * 0.11 - 1e-9); };
   R.bandMid = function (g) { return Math.ceil(g / 100) * 100 - 50; };

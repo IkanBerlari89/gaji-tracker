@@ -21,10 +21,10 @@
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
     lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>'
   };
-  var TABS = [['home', 'Home', 'home'], ['cal', 'Calendar', 'calendar-dots'], ['imp', 'Import', 'arrow-down-to-bracket'], ['plan', 'Plan', 'horizontal-sliders-lines'], ['more', 'More', 'dots-horizontal']];
+  var TABS = [['home', 'Home', 'home'], ['cal', 'Calendar', 'calendar-dots'], ['graph', 'Graph', 'graph'], ['imp', 'Import', 'arrow-down-to-bracket'], ['plan', 'Plan', 'horizontal-sliders-lines'], ['more', 'More', 'dots-horizontal']];
 
   var t0 = U.today(), cur = U.ymOf(t0.y, t0.m);
-  var UI = Ga.UI = { tab: 'home', sub: 'menu', calList: false, plOpen: cur, exArm: false, paint: false, legend: false, folds: {}, ym: cur, brush: 'edit', heroScope: 'half', chartScope: 'half', otScope: 'half', trackDate: null, trkType: null, trkOut: null, plStart: cur, plN: 3, plTgYm: cur, plFillOpen: false, plClearArm: false, cmpOpen: false, planYm: cur,
+  var UI = Ga.UI = { tab: 'home', jar: 'half', sub: 'menu', calList: false, plOpen: cur, exArm: false, paint: false, legend: false, folds: {}, ym: cur, brush: 'edit', heroScope: 'half', chartScope: 'half', otScope: 'half', trackDate: null, trkType: null, trkOut: null, plStart: cur, plN: 3, plTgYm: cur, plFillOpen: false, plClearArm: false, cmpOpen: false, planYm: cur,
     planA: { mt: '17:30', fr: '17:30', sa: '11:30', ph: 'rest' }, planB: { mt: '18:30', fr: '18:30', sa: '17:00', ph: 'rest' },
     hol: { type: 'custom', name: '', date: '', yearly: false, year: t0.y }, promptYm: cur, promptHalf: t0.d <= 15 ? 1 : 2, pending: null, clearArm: false, targetOpen: false, rulesOpen: false };
 
@@ -72,22 +72,20 @@
     el.className = 'sync ' + s.state;
     el.lastChild.textContent = s.state === 'synced' ? 'Synced ' + U.fmtTime(s.at) : s.msg || s.state;
     el.title = s.error || s.msg || '';
-    if (s.state === 'error' && s.msg === 'Token rejected' && !UI.tokenWarned) { UI.tokenWarned = true; Ga.toast('Sync stopped: the GitHub token expired. Your data is safe here. Open More → Sync.'); }
+    if (s.state === 'error' && s.msg === 'Link stopped working' && !UI.tokenWarned) { UI.tokenWarned = true; Ga.toast('Sync stopped: GitHub no longer accepts the key. Your data is safe here. Open More → My private link.'); }
   }
   Sy.on(pill);
   document.getElementById('sync').onclick = function () { if (!Sy.ready()) { UI.sub = 'sync'; Ga.go('more'); return; } if (St.dirty()) Sy.push().catch(function () {}); else Sy.pull().then(function (r) { Ga.toast(r === 'updated' || r === 'merged' ? 'Updated from GitHub' : 'Up to date'); }, function () {}); };
-  St.on(function (ev) { if (ev === 'replace') { Ga.render(); } });
 
-  /* ---- render ---- */
   Ga.render = function () {
     R.computeAL();
     document.getElementById('nav').innerHTML = TABS.map(function (t) { return '<button data-tab="' + t[0] + '"' + (UI.tab === t[0] ? ' aria-current="page"' : '') + '>' + '<i class="ic ic-' + t[2] + '"></i><span>' + t[1] + '</span></button>'; }).join('');
     var m = document.getElementById('main');
     m.className = UI.enter ? 'enter' : ''; UI.enter = false;
-    m.innerHTML = UI.tab === 'home' ? V.home(UI) : UI.tab === 'cal' ? V.cal(UI) : UI.tab === 'imp' ? V.imp(UI) : UI.tab === 'plan' ? V.plan(UI) : V.more(UI);
+    document.body.dataset.tab = UI.tab; document.documentElement.style.setProperty('--nav-h', document.querySelector('.nav').offsetHeight + 'px'); m.innerHTML = UI.tab === 'home' ? V.home(UI) : UI.tab === 'graph' ? V.graph(UI) : UI.tab === 'cal' ? V.cal(UI) : UI.tab === 'imp' ? V.imp(UI) : UI.tab === 'plan' ? V.plan(UI) : V.more(UI);
     if (UI.tab === 'imp') V.wireImport(UI);
     var selB = m.querySelector('.brush[aria-pressed="true"]'); if (selB) selB.parentNode.scrollLeft = selB.offsetLeft - selB.parentNode.clientWidth / 2 + selB.offsetWidth / 2;
-    if (UI.tab === 'home') V.wireCharts(m);
+    if (UI.tab === 'home') V.wireHome(m); if (UI.tab === 'graph') V.wireGraph(m);
     if (UI.tab === 'more') { V.wireSettings(); V.wireHistory(); V.wireBackup(); }
     var tabName = TABS.filter(function (t) { return t[0] === UI.tab; })[0][1], rate = St.isSetUp() ? 'Basic RM' + U.fm(R.rates(cur).basic) + ' · OT RM' + U.fm(R.rates(cur).r15) + '/h' : 'Set your basic pay in More';
     document.getElementById('pageTitle').textContent = tabName; document.getElementById('sub').textContent = rate; document.getElementById('sideFoot').textContent = rate;
@@ -103,8 +101,8 @@
     if (e && e.real) { Ga.toast('From the time card · locked. Tap View to unlock it.'); if (Ga.cat && Ga.cat.react) Ga.cat.react('locked'); return; }
     var ent = q.indexOf('t:') === 0 ? { k: 'W', out: q.slice(2) } : { k: q }, wasMiss = Ga.missing().indexOf(UI.trackDate) >= 0;
     A.setDay(p.ym, p.d, ent, 'Tracker ' + UI.trackDate + ' ' + (ent.out || ent.k));
-    var miss = Ga.missing(), next = wasMiss ? (miss.filter(function (k) { return k > UI.trackDate; })[0] || miss[0]) : null;
-    Ga.toast('Saved ' + p.d + ' ' + U.MON3[p.m - 1] + ' · ' + (ent.out || ent.k) + (next ? ' · next: ' + (+next.slice(8, 10)) + ' ' + U.MON3[+next.slice(5, 7) - 1] : wasMiss ? ' · all days filled' : ''));
+    var miss = Ga.missing(), sameHalf = function (k) { return k.slice(0, 7) === UI.trackDate.slice(0, 7) && (+k.slice(8) <= 15) === (+UI.trackDate.slice(8) <= 15); }, next = wasMiss ? miss.filter(sameHalf)[0] || null : null;
+    Ga.toast('Saved ' + p.d + ' ' + U.MON3[p.m - 1] + ' · ' + (ent.out || U.LEAVES[ent.k] || ent.k) + (next ? ' · next: ' + (+next.slice(8, 10)) + ' ' + U.MON3[+next.slice(5, 7) - 1] : wasMiss && !miss.length ? ' · all days filled' : ''));
     if (next) UI.trackDate = next;
     Ga.render();
   };
@@ -150,8 +148,8 @@
     var st = St.S.settings;
     Ga.sheet('<div class="sheet-h"><div><div class="eyebrow">Welcome</div><h2 id="suT">Set up your pay</h2></div></div><div class="stack">' +
       '<p class="small muted">These numbers drive every estimate. You can change them later in More → Settings. If you already use the app on another device, set up Sync instead and everything comes across.</p>' +
-      '<div class="row"><div class="field"><label for="suBasic">Basic salary now (RM/month)</label><input id="suBasic" inputmode="decimal" placeholder="e.g. 3900"></div></div>' +
-      '<div class="row"><div class="field"><label for="suFrom">Since</label><select id="suFrom">' + Ga.ymOptions(cur, true) + '</select></div><div class="field"><label for="suBefore">Basic before (RM, optional)</label><input id="suBefore" inputmode="decimal" placeholder="e.g. 3000"></div></div>' +
+      '<div class="row"><div class="field"><label for="suBasic">Basic salary now (RM/month)</label><input id="suBasic" inputmode="decimal" placeholder="e.g. 2000"></div></div>' +
+      '<div class="row"><div class="field"><label for="suFrom">Since</label><select id="suFrom">' + Ga.ymOptions(cur, true) + '</select></div><div class="field"><label for="suBefore">Basic before (RM, optional)</label><input id="suBefore" inputmode="decimal" placeholder="e.g. 1800"></div></div>' +
       '<div class="row"><div class="field"><label for="suStart">First month to track</label><select id="suStart">' + Ga.ymOptions(U.addYm(cur, -5), true) + '</select></div></div>' +
       '<div class="row"><div class="field"><label for="suAl">Annual leave left today</label><input id="suAl" inputmode="numeric" value="' + st.alLeft + '"></div><div class="field"><label for="suAlQ">AL per year</label><input id="suAlQ" inputmode="numeric" value="' + st.alQuota + '"></div></div>' +
       '<div class="row"><button class="btn primary" id="suGo" style="flex:1">Start</button><button class="btn" id="suSync">I have a sync repo</button></div></div>', 'suT');
@@ -173,8 +171,6 @@
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') Ga.closeLayer(); });
   document.getElementById('main').addEventListener('click', function (e) {
     if (e.target.closest('summary') && e.target.closest('#tgDet')) { UI.rulesOpen = !document.getElementById('tgDet').open; return; }
-    if (e.target.closest('summary') && e.target.closest('#heroDet')) { UI.heroOpen = !document.getElementById('heroDet').open; return; }
-    if (e.target.closest('summary') && e.target.closest('#slipsDet')) { UI.slipsOpen = !document.getElementById('slipsDet').open; return; }
     var sm = e.target.closest('summary'); if (sm) { if (sm.parentNode.id) UI.folds[sm.parentNode.id] = !sm.parentNode.open; return; }
     if (e.target.closest('summary') && e.target.closest('#tgOuter')) { UI.targetOpen = !document.getElementById('tgOuter').open; return; }
     if (e.target.closest('summary') && e.target.closest('#plFillDet')) { UI.plFillOpen = !document.getElementById('plFillDet').open; return; }
@@ -218,6 +214,19 @@
     else if (ds.act === 'holAdd') A.holAdd(UI);
     else if (ds.holedit) A.openHoliday(UI, ds.holedit, ds.holiso);
     else if (ds.act === 'questSkip') { St.lsSet('gaji-quest-skip', ds.key); St.lsDel('gaji-quest-wait'); Ga.render(); }
+    else if (ds.jar) { UI.jar = ds.jar; Ga.render(); }
+    else if (ds.act === 'dueNet') { A.openSlip(ds.key); var dn = document.getElementById('sNet'); if (dn) dn.focus(); }
+    else if (ds.chest) Ga.chestPick(ds.chest);
+    else if (ds.cstep) Ga.chestStep(+ds.cstep);
+    else if (ds.act === 'sums') Ga.sums();
+    else if (ds.act === 'chestNote') Ga.monthNote();
+    else if (ds.fold) Ga.foldPanel(ds.fold);
+    else if (ds.act === 'tools') { UI.tools = !UI.tools; Ga.render(); }
+    else if (ds.zoom) Ga.Jar.zoom(+ds.zoom);
+    else if (ds.toy) { if (Ga.Jar.playing()) return; if (ds.toy === 'ball') Ga.Pets.ball(); else if (ds.toy === 'fish') Ga.Pets.feed(); else { Ga.Pets.laser(!Ga.Pets.lit); t.setAttribute('aria-pressed', !!Ga.Pets.lit); } }
+    else if (ds.grend) { UI.grEnd = ds.grend; Ga.render(); }
+    else if (ds.act === 'jarSkip') Ga.Jar.skip();
+    else if (ds.tower) Ga.towerInfo(ds.tower);
     else if (ds.act === 'calToday') { UI.ym = cur; Ga.render(); }
     else if (ds.act === 'paint') { UI.paint = !UI.paint; UI.brush = UI.paint ? 't:18:00' : 'edit'; Ga.render(); }
     else if (ds.act === 'legend') { UI.legend = !UI.legend; Ga.render(); }
@@ -248,20 +257,22 @@
     else if (ds.act === 'tgClear') A.tgClear(UI);
     else if (ds.act === 'clearMonth') { if (!UI.clearArm) { UI.clearArm = true; Ga.render(); return; } UI.clearArm = false; var mm2 = S.months[UI.ym] || {}, ds2 = Object.keys(mm2).filter(function (d) { return !mm2[d].real; }); ds2.forEach(function (d) { delete mm2[d]; }); if (!Object.keys(mm2).length) delete S.months[UI.ym]; if (!ds2.length) { Ga.toast('Nothing to clear'); Ga.render(); return; } St.touch(ds2.map(function (d) { return 'months/' + UI.ym + '/' + d; }), 'Clear ' + UI.ym); Ga.render(); Ga.toast(ds2.length + ' days cleared'); }
     else if (ds.act === 'sySave') A.sySave();
+    else if (ds.act === 'linkCopy') A.linkCopy();
+    else if (ds.act === 'linkShare') A.linkShare();
+    else if (ds.act === 'linkNew') { UI.linkNew = true; Ga.render(); }
     else if (ds.act === 'syPull') { Ga.toast('Pulling…'); Sy.pull().then(function (r) { Ga.toast(r === 'updated' || r === 'merged' ? 'Updated from GitHub' : 'Up to date'); Ga.render(); }, function (e) { Ga.toast(e.message); Ga.render(); }); }
     else if (ds.act === 'syPush') { Sy.push('Manual push').then(function () { Ga.toast('Pushed'); Ga.render(); }, function (e) { Ga.toast(e.message); Ga.render(); }); }
     else if (ds.act === 'histReload') V.wireHistory();
     else if (ds.act === 'exJson') Ga.saveFile('gaji-backup-' + U.nowIso().slice(0, 10) + '.json', St.backupText(), 'application/json');
     else if (ds.act === 'exCsv') Ga.saveFile('gaji-days-' + U.nowIso().slice(0, 10) + '.csv', St.csvText(), 'text/csv');
     else if (ds.act === 'exCopy') { var tx = St.backupText(); try { navigator.clipboard.writeText(tx).then(function () { Ga.toast('Backup copied'); }, function () { showText('Backup', tx); }); } catch (err) { showText('Backup', tx); } }
-    else if (ds.act === 'wipe') { if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to clear this device'; return; } ['gaji-tracker-v2', 'gaji-dirty', 'gaji-sync', 'gaji-sync-sha', 'gaji-tracker-v1'].forEach(St.lsDel); location.reload(); }
+    else if (ds.act === 'wipe') { if (!t.dataset.armed) { t.dataset.armed = '1'; t.textContent = 'Tap again to clear this device'; return; } ['gaji-tracker-v2', 'gaji-dirty', 'gaji-sync', 'gaji-sync-sha', 'gaji-tracker-v1', 'gaji-quest-wait', 'gaji-quest-skip', 'gaji-cal', 'gaji-fold'].forEach(St.lsDel); location.reload(); }
   });
   document.getElementById('main').addEventListener('change', function (e) {
     var id = e.target.id, v = e.target.value;
     if (e.target.dataset.pd) { A.editPending(UI, e.target.dataset.pd, e.target.dataset.pf, v); return; }
     if (e.target.dataset.tgr || e.target.dataset.tgdow) { V.readTgRules(UI); return; }
     if (id === 'trkDate') { if (/^\d{4}-\d{2}-\d{2}$/.test(v)) { var tt = U.today(), tI2 = U.iso(tt.y, tt.m, tt.d); if (v > tI2) { Ga.toast('The tracker stops at today.'); Ga.render(); return; } UI.trackDate = v; UI.trkType = null; UI.trkOut = null; Ga.render(); } }
-    else if (id === 'asWk' || id === 'asSa') { var asm = St.S.settings.assume = Object.assign({}, R.DEFAULT_ASSUME, St.S.settings.assume || {}); asm[id === 'asWk' ? 'wk' : 'sa'] = v; St.touch('settings', 'Assumed clock-out'); Ga.render(); }
     else if (id === 'hDate' || id === 'hName') { A.holRead(UI); if (id === 'hDate') Ga.render(); }
     else if (id === 'plTgYm') { UI.plTgYm = v; Ga.render(); }
     else if (id === 'trkType') { UI.trkType = v; Ga.render(); }
@@ -272,11 +283,17 @@
     else if (/^p[aAbB](mt|fr|sa|ph)$/.test(id)) { (id[1].toLowerCase() === 'a' ? UI.planA : UI.planB)[id.slice(2)] = v; if (/^p[AB]/.test(id)) UI.cmpOpen = true; Ga.render(); }
   });
 
+  document.getElementById('layer').addEventListener('change', function (e) {
+    var id = e.target.id; if (id !== 'asWk' && id !== 'asSa') return; var asm = St.S.settings.assume = Object.assign({}, R.DEFAULT_ASSUME, St.S.settings.assume || {}); asm[id === 'asWk' ? 'wk' : 'sa'] = e.target.value; St.touch('settings', 'Assumed clock-out'); Ga.render(); Ga.sums(); document.getElementById(id).focus();
+  });
+  var wasWide = G.innerWidth >= 640; G.addEventListener('resize', function () { var w = G.innerWidth >= 640; document.documentElement.style.setProperty('--nav-h', document.querySelector('.nav').offsetHeight + 'px'); if (w !== wasWide) { wasWide = w; if (UI.tab === 'home' || UI.tab === 'graph') Ga.render(); } });
+
   /* ---- boot ---- */
   St.load(); Sy.init(); applyTheme(); UI.enter = true;
   if (location.hash) { var hh = location.hash.slice(1); if (TABS.some(function (x) { return x[0] === hh; })) UI.tab = hh; }
   Ga.render(); pill(Sy.status); if (Ga.cat) Ga.cat.init();
-  if (Sy.ready()) Sy.pull().catch(function () {});
+  if (Sy.opened && Sy.ready()) { UI.tab = 'home'; Ga.render(); Ga.toast('Opening your data…'); }
+  if (Sy.ready()) Sy.pull().then(function (r) { if (Sy.opened) { Ga.render(); Ga.toast('Your data is here. This device stays connected.'); } }).catch(function () {});
   else if (!St.isSetUp()) setupSheet();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') { navigator.serviceWorker.register('sw.js').catch(function () {}); }
   G.__gaji = Ga;

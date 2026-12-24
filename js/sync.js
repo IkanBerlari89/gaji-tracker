@@ -16,7 +16,24 @@
 
   Sy.loadCfg = function () { try { Object.assign(Sy.cfg, JSON.parse(St.lsGet(LS_CFG) || '{}')); } catch (e) {} Sy.cfg.branch = Sy.cfg.branch || 'main'; return Sy.cfg; };
   Sy.saveCfg = function (c) { Object.assign(Sy.cfg, c); St.lsSet(LS_CFG, JSON.stringify(Sy.cfg)); refreshIdle(); };
-  Sy.ready = function () { return !!(Sy.cfg.owner && Sy.cfg.repo && Sy.cfg.token); };
+  /* Never from a preview on localhost. */
+  Sy.live = !(G.location && /^(localhost|127\.|\[::1\])/.test(G.location.hostname || ''));
+  Sy.hasKey = function () { return !!(Sy.cfg.owner && Sy.cfg.repo && Sy.cfg.token); };
+  Sy.ready = function () { return Sy.live && Sy.hasKey(); };
+
+  /* ---- the private link ----
+     <app address>#k=<owner, repo and key>. The part after # never leaves the browser: it is not sent to the web server.
+     Opening it once connects a device for good; the key is then taken out of the address bar. */
+  function b64u(t) { return btoa(unescape(encodeURIComponent(t))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function unb64u(t) { t = t.replace(/-/g, '+').replace(/_/g, '/'); return decodeURIComponent(escape(atob(t + '==='.slice((t.length + 3) % 4)))); }
+  Sy.link = function () { if (!Sy.hasKey()) return ''; var l = G.location; return l.origin + l.pathname + '#k=' + b64u(JSON.stringify([1, Sy.cfg.owner, Sy.cfg.repo, Sy.cfg.token])); };
+  /* returns true when this page was opened through a private link and the device is now connected */
+  Sy.takeLink = function () {
+    var m = /^#k=([\w-]+)$/.exec(G.location && G.location.hash || ''); if (!m) return false; var a = null; try { a = JSON.parse(unb64u(m[1])); } catch (e) {}
+    try { G.history.replaceState(null, '', G.location.pathname + G.location.search + '#home'); } catch (e) {}
+    if (!Array.isArray(a) || a[0] !== 1 || !a[1] || !a[2] || !a[3]) return false;
+    var same = Sy.cfg.token === a[3] && Sy.cfg.owner === a[1] && Sy.cfg.repo === a[2]; Object.assign(Sy.cfg, { owner: String(a[1]), repo: String(a[2]), token: String(a[3]) }); St.lsSet(LS_CFG, JSON.stringify(Sy.cfg)); if (!same) setSha(null); return true;
+  };
   Sy.sha = function () { return St.lsGet(LS_SHA) || null; };
   function setSha(s) { if (s) St.lsSet(LS_SHA, s); else St.lsDel(LS_SHA); }
   function refreshIdle() { if (!Sy.ready()) setStatus('nosetup', 'Not set up'); else if (St.dirty()) setStatus('dirty', 'Changes waiting'); else setStatus('synced', 'Synced'); }
@@ -103,7 +120,7 @@
   };
   function fail(e) {
     if (!navigator.onLine || /Failed to fetch|NetworkError|Load failed/i.test(e.message)) setStatus('offline', 'Offline · will retry', e.message);
-    else if (e.status === 401) setStatus('error', 'Token rejected', e.message);
+    else if (e.status === 401) setStatus('error', 'Link stopped working', e.message);
     else if (e.status === 403 || e.status === 404) setStatus('error', 'No access to repo', e.message);
     else setStatus('error', 'Sync error', e.message);
   }
@@ -136,7 +153,7 @@
   Sy.deviceName = deviceName;
 
   Sy.init = function () {
-    Sy.loadCfg(); refreshIdle();
+    Sy.loadCfg(); Sy.opened = Sy.takeLink(); refreshIdle();
     St.on(function (ev, msg) { if (ev === 'change') Sy.schedule(msg); });
     if (typeof window !== 'undefined') {
       window.addEventListener('online', function () { if (St.dirty()) Sy.push().catch(function () {}); else Sy.pull().catch(function () {}); });

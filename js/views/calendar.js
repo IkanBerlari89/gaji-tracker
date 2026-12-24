@@ -40,7 +40,7 @@
       else if (c.ph) lbl = 'PH'; else if (isMiss) lbl = '?';
       var say = ee ? (ee.k === 'W' ? 'out ' + (ee.out || '') + (c.ot ? ', OT ' + U.fh1(c.ot) + ' hours' : '') : (LEAVES[ee.k] || ee.k)) : c.ph ? 'public holiday' : isMiss ? 'not filled' : 'empty';
       cells.push('<button class="day ' + k + (sg ? ' sugg' : '') + (planned ? ' planned' : '') + (locked ? ' locked' : '') + (future && !plan && !e ? ' future' : '') + (isMiss ? ' miss' : '') + (c.t === 'SU' ? ' sun' : '') + (isT ? ' today' : '') + '" data-day="' + d + '" data-ym="' + ym + '" aria-label="' + d + ' ' + MONTHS[p.m - 1] + ', ' + esc(say) + (real && !plan ? ', from time card' : planned ? ', planned' : '') + '">' +
-        '<span class="dn">' + d + (c.ph ? IC().flag : '') + '</span><span class="lbl">' + lbl + '</span>' + ((c.t === 'SU' && !c.ot2) || isMiss ? '' : '<span class="rm"><i>RM</i>' + (c.ot || c.ot2 ? '<b>' + Math.round(c.total) + '</b>' : Math.round(c.total)) + '</span>') +
+        '<span class="dn">' + d + (c.ph ? IC().flag : '') + '</span><span class="lbl">' + lbl + '</span>' + ((c.t === 'SU' && !c.ot2) || isMiss ? '' : '<span class="rm">' + (c.ot2 ? '<em class="cn bar"></em>' : c.ot ? '<em class="cn ' + Ga.coinTier(c.ot, c.t) + '"></em>' : '<i>RM</i>') + (c.ot || c.ot2 ? '<b>' + Math.round(c.total) + '</b>' : Math.round(c.total)) + '</span>') +
         (real && !plan ? '<span class="tag lock' + (e.edited ? ' ed' : '') + '" title="' + (e.edited ? 'From time card, edited by hand' : 'From time card') + '">' + IC().lock + '</span>' : '') + '</button>');
     }
     return h + cells.join('') + '</div>';
@@ -136,7 +136,7 @@
     var c = R.dayCalc(ym, d, ent), iso = ym + '-' + pad(d), miss = Ga.missing ? Ga.missing() : [], was = (missBefore || []).indexOf(iso) >= 0, kind, rm = 0;
     if (!ent) kind = 'clear';
     else if (c.ot2) { kind = 'x2'; rm = (c.x2Amt || 0) + (c.otAmt || 0); }
-    else if (ent.k === 'W') { kind = c.early ? 'early' : c.ot >= (c.t === 'SA' ? 2 : 1.5) ? 'bigot' : c.ot > 0 ? 'ot' : 'normal'; rm = c.otAmt || 0; }
+    else if (ent.k === 'W') { kind = c.early ? 'early' : R.coinTier(c.ot, c.t) === (c.t === 'SA' ? 'ruby' : 'gold') ? 'bigot' : c.ot > 0 ? 'ot' : 'normal'; rm = c.otAmt || 0; }
     else if (ent.k === 'AL') { kind = c.over ? 'upl' : 'al'; if (c.over) rm = -(c.upAmt || 0); }
     else if (ent.k === 'MC') kind = 'mc';
     else if (ent.k === 'UPH' || ent.k === 'UPL') { kind = ent.k === 'UPH' ? 'uph' : 'upl'; rm = -(c.upAmt || 0); }
@@ -145,8 +145,8 @@
   };
   function dayHead(p, d, c, extra) { return '<div class="sheet-h"><div><div class="eyebrow">' + U.DOWL[new Date(p.y, p.m - 1, d).getDay()] + (c.ph ? ' · ' + esc(c.ph) : '') + (extra ? ' · ' + extra : '') + '</div><h2 id="dayT" style="font-size:20px">' + d + ' ' + MONTHS[p.m - 1] + ' ' + p.y + '</h2></div><button class="icon-btn" data-close="1" aria-label="Close">' + IC().x + '</button></div>'; }
   function resKv(cc) {
-    return '<dt>OT 1.5×</dt><dd>' + fh(cc.ot) + ' h · RM' + fm(cc.otAmt) + '</dd>' + (cc.ot2 ? '<dt>OT 2×</dt><dd>' + fh(cc.ot2) + ' h · RM' + fm(cc.x2Amt) + '</dd>' : '') + (cc.up ? '<dt>Unpaid</dt><dd>−RM' + fm(cc.upAmt) + '</dd>' : '') +
-      '<dt>Paid hours</dt><dd>' + (cc.paid != null ? fh(cc.paid) + (cc.est ? ' (est.)' : '') : '—') + '</dd><dt>Base share</dt><dd>RM' + fm(cc.base) + '</dd><div class="sep"></div><dt>Day total</dt><dd class="big">RM' + fm(cc.total) + '</dd>' +
+    return '<dt>Base pay</dt><dd>RM' + fm(cc.base) + '</dd><dt>OT 1.5×</dt><dd>' + fh(cc.ot) + ' h · RM' + fm(cc.otAmt) + '</dd>' + (cc.ot2 ? '<dt>OT 2×</dt><dd>' + fh(cc.ot2) + ' h · RM' + fm(cc.x2Amt) + '</dd>' : '') + (cc.up ? '<dt>Unpaid</dt><dd>−RM' + fm(cc.upAmt) + '</dd>' : '') +
+      '<dt>Paid hours on the time card</dt><dd>' + (cc.paid != null ? fh(cc.paid) + (cc.est ? ' (est.)' : '') : '—') + '</dd><div class="sep"></div><dt>Day total</dt><dd class="big">RM' + fm(cc.total) + '</dd>' +
       (cc.early ? '<dt class="tiny" style="grid-column:1/-1;color:var(--bad)">Left before the scheduled end. No OT, and the time card drops to the previous 30-minute mark.</dt>' : '') +
       (cc.nr ? '<dt class="tiny" style="grid-column:1/-1">NR appears on the time card from 19:00. For you it is a label; the money is the OT hours.</dt>' : '');
   }
@@ -182,7 +182,7 @@
       h += '<div class="row"><div class="field"><label for="dType">Day</label><select id="dType"><option value="">Normal / not set</option><option value="W"' + (val === 'W' ? ' selected' : '') + '>Worked · clock-out time</option>' +
         Object.keys(LEAVES).map(function (k) { return '<option value="' + k + '"' + (val === k ? ' selected' : '') + '>' + LEAVES[k] + '</option>'; }).join('') + '</select></div>' +
         '<div class="field" style="max-width:150px"><label for="dOut">Clock out</label><input id="dOut" type="time" value="' + esc(e && e.out || (c.t === 'SA' ? '13:00' : '18:00')) + '"></div></div>';
-      h += '<div class="quick" id="dQuick">' + (c.t === 'SA' ? ['11:30', '12:30', '13:00', '15:00', '16:30', '17:00'] : ['17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']).map(function (x) { return '<button type="button" data-q="' + x + '">' + x + '</button>'; }).join('') + '</div>';
+      h += '<div class="quick" id="dQuick">' + (c.t === 'SA' ? ['11:30', '12:30', '13:00', '15:00', '16:30', '17:00', '17:30'] : ['17:30', '18:00', '18:30', '19:00', '19:30', '20:00', '20:30']).map(function (x) { return '<button type="button" data-q="' + x + '">' + x + '</button>'; }).join('') + '</div>';
     }
     if (R.alLeft(p.y) !== null && R.alLeft(p.y) <= 0) h += '<div class="note warn" id="alWarn" hidden>AL balance for ' + p.y + ' is 0. This AL counts as unpaid.</div>';
     h += '<dl class="kv" id="dRes"></dl><div class="row"><button class="btn primary" id="dSave" style="flex:1">Save day</button><button class="btn" id="dClear">Clear</button></div></div>';
