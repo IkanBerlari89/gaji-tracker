@@ -8,7 +8,7 @@
   var Ga = G.Gaji, U = Ga.U, T = G.THREE, X = Ga.Models, Eng = Ga.Eng, K = X && X.kit, J = { speed: 1 }, P = Ga.Pets;
   var CX = Ga.Room ? Ga.Room.TX : 14, CSC = 0.94, H1 = 2.85, R1 = 1.45, UNIT = 67.2, PI = Math.PI, E = Eng.ease, TAN = Math.tan(14 * PI / 180);
   var root, LJ, LC, tag, note, fx, scene, cam, small, chest, ray, wall, W = 0, H = 0, tick = 0, key, reduced = false, seq = 0, busy = false, D = { half: null, month: null }, mode = 'half', queued = null;
-  var tweens = [], rot = 0, rotOn = 'half', spin = 0, down = null, ptrs = {}, pinch = 0, show = 0, stage = 0, trip = null, zm = 1, ox = 0, oy = 0, d0 = 13, cats = [], hold = null, base = null, demoed = false, loose = null, shake = 0, clock = 0, parts = [], stars = [], smokes = [], see = null, free = null, ptr = { x: 0, y: 0, sx: 0, sy: 0 };
+  var tweens = [], rot = 0, rotOn = 'half', spin = 0, down = null, ptrs = {}, pinch = 0, show = 0, stage = 0, trip = null, zm = 1, ox = 0, oy = 0, d0 = 13, cats = [], hold = null, base = null, demoed = false, loose = null, shake = 0, clock = 0, parts = [], stars = [], smokes = [], see = null, free = null, ptr = { x: 0, y: 0, sx: 0, sy: 0 }, pace = 1, prepped = false;
   function hash(n) { var x = Math.sin(n * 91.7 + 13.1) * 43758.5; return x - Math.floor(x); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -109,7 +109,7 @@
   function revealAll(L, v) { [1, 2, 3, 4].forEach(function (i) { reveal(L, i, v); }); }
   function fade(L, to, ms) { var a = L.a; return tw(ms || 250, function (t) { L.a = lerp(a, to, t); }); }
   function project(x, y, z) { var v = new T.Vector3(x, y, z).project(cam); return { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; }
-  function bubble(text, x, y, ms) { note.textContent = text; note.hidden = false; note.style.left = clamp(x, 70, W - 70) + 'px'; note.style.top = clamp(y, 6, H - 40) + 'px'; clearTimeout(note._t); note._t = setTimeout(function () { note.hidden = true; }, ms / Math.max(0.05, J.speed)); }
+  function bubble(text, x, y, ms) { note.textContent = text; note.hidden = false; note.style.left = clamp(x, 70, W - 70) + 'px'; note.style.top = clamp(y, 6, H - 40) + 'px'; clearTimeout(note._t); note._t = setTimeout(function () { note.hidden = true; }, ms / Math.max(0.05, J.speed * pace)); }
 
   /* ---------- filling and changing ---------- */
   function fresh(j, list) { while (j.coins.children.length) j.coins.remove(j.coins.children[0]); var s = layout(list, j.chest); j.items = list.map(function (c, i) { var g = new T.Group(); dress(g, c.t); pose(g, s[i]); j.coins.add(g); return { k: c.k, t: c.t, g: g, s: s[i] }; }); }
@@ -125,7 +125,7 @@
   /* fills one of the two places without any show */
   function put(m, d) { if (!d) return; var j = at0(m), L = lb(j); D[m] = d; fresh(j, d.list); L.a = 1; write(L, d); setNum(L, d); revealAll(L, 1); if (j.chest) chest.open(d.closed ? 0 : 1); }
   function settle() {
-    tweens = tweens.filter(function (w) { return w.keep; }); var cer = busy === 'ceremony' || P.crewed; busy = false; show = 0; ray.visible = false; note.hidden = true; fx.innerHTML = ''; dim(0); shake = 0; hold = null; smokes.forEach(function (p) { scene.remove(p.m); }); smokes = []; root.parentNode && root.parentNode.parentNode && root.parentNode.parentNode.classList.remove('movie');
+    tweens = tweens.filter(function (w) { return w.keep; }); var cer = busy === 'ceremony' || P.crewed; busy = false; show = 0; pace = 1; view.cap = 0; ray.visible = false; note.hidden = true; fx.innerHTML = ''; dim(0); shake = 0; hold = null; smokes.forEach(function (p) { scene.remove(p.m); }); smokes = []; root.parentNode && root.parentNode.parentNode && root.parentNode.parentNode.classList.remove('movie');
     cats.slice().forEach(dropCat); if (cer) { P.crewed = false; P.release(); }
     small.g.position.set(0, 0, 0); small.g.scale.setScalar(1); small.body.rotation.set(0, 0, 0); chest.g.position.set(CX, 0, -0.1); chest.g.scale.setScalar(CSC); chest.g.rotation.set(0, 0, 0); rot = 0; put('half', D.half); put('month', D.month);
   }
@@ -200,11 +200,11 @@
   J.ceremony = function (p, done) {
     if (!root) { if (done) done(); return; }
     seq++; var end = function () { var q = queued; queued = null; D.half = p.next; D.month = p.after || p.month; mode = 'half'; settle(); if (done) done(); if (q) J.show(q[0], q[1]); };
-    demoed = false; mode = 'half'; zm = 1; ox = oy = 0; trip = null; D.half = p.half; D.month = p.before; settle(); if (reduced) { end(); return; } busy = 'ceremony'; J._end = function () { seq++; end(); };
-    scenePay(p).then(function () { var q = queued; queued = null; busy = false; P.crewed = false; P.release(); show = 0; root.parentNode.parentNode.classList.remove('movie'); if (p.after && !same(p.after, D.month)) put('month', p.after); if (done) done(); if (q) J.show(q[0], q[1]); });
+    demoed = false; mode = 'half'; zm = 1; ox = oy = 0; trip = null; D.half = p.half; D.month = p.before; settle(); if (reduced) { end(); return; } busy = 'ceremony'; view.cap = 160; J._end = function () { seq++; end(); };
+    scenePay(p).then(function () { var q = queued; queued = null; busy = false; P.crewed = false; P.release(); show = 0; pace = 1; view.cap = 0; root.parentNode.parentNode.classList.remove('movie'); if (p.after && !same(p.after, D.month)) put('month', p.after); if (done) done(); if (q) J.show(q[0], q[1]); });
   };
   async function scenePay(p) {
-    var B = CX, X0 = CX - 3.5, CS = 0.74, Z = 0.35, dn = dayNo(), crew = P.crew(), used = crew.map(function (o) { return o.breed; }), spare = [1, 2, 3, 4, 5, 6, 7].filter(function (b) { return used.indexOf(b) < 0; }), guest = function (x, z) { var o = makeCat(spare.shift() || 1, x, 0, z); o.sc = 1; return o; }, a, b, c, d; P.crewed = true; root.parentNode.parentNode.classList.add('movie'); show = 1; stage = 0.3; dn = null;
+    var B = CX, X0 = CX - 3.5, CS = 0.74, Z = 0.35, dn = dayNo(), crew = P.crew(), used = crew.map(function (o) { return o.breed; }), spare = [1, 2, 3, 4, 5, 6, 7].filter(function (b) { return used.indexOf(b) < 0; }), guest = function (x, z) { var o = makeCat(spare.shift() || 1, x, 0, z); o.sc = 1; return o; }, a, b, c, d; P.crewed = true; pace = 1.65; root.parentNode.parentNode.classList.add('movie'); show = 1; stage = 0.3; dn = null;
     crew.sort(function (u, v) { return Math.abs(u.g.position.x) - Math.abs(v.g.position.x); }); c = crew[0] || guest(-6, 1.6); a = crew[1] || guest(-7.5, 1.4); b = guest(-9, 1.9); d = guest(CX + 2.75, 0.75); d.pose = 'sit'; d.g.rotation.y = -0.5; chest.open(0);
     [a, c].forEach(function (o) { var s0 = o.sc; tw(400, function (t) { o.sc = lerp(s0, 1, t); }); }); bubble('Gaji masuk!', W / 2, H * 0.14, 1700); var all = [a, b, c], ta = a.top, tb = a.top + b.top;
     /* one steps under the jar, the other two run ahead */
@@ -216,7 +216,7 @@
     await hop(c, X0, tb, Z, 620, 1.5, 'up'); a.sq = 1; b.sq = 1; nudge(0.7); await wait(320);
     for (var i = 1; i < 4; i++) { bubble(i < 3 ? String(i) : '3, tuang!', project(X0 - 1.8, 0, 0).x, H * 0.2, 320); a.sq = 0.35; b.sq = 0.35; c.sq = 0.35; await wait(300); }
     /* tip it: the jar turns on the top cat's head and everything pours into the chest */
-    fade(LJ, 0, 250); await tw(560, function (t) { small.body.rotation.z = -1.95 * t; }, E.io); scene.updateMatrixWorld(true);
+    pace = 1.2; fade(LJ, 0, 250); await tw(560, function (t) { small.body.rotation.z = -1.95 * t; }, E.io); scene.updateMatrixWorld(true);
     var its = small.items.slice(), n0 = p.before.list.length, S = layout(p.before.list.concat(p.half.list), true); small.items = []; chest.items.forEach(function (it, k) { it.s2 = S[k]; }); shuffle(chest.items);
     its.sort(function (u, v) { return v.s.y - u.s.y; }); var gapT = Math.min(60, 1700 / Math.max(1, its.length));
     tw(its.length * gapT + 300, function (t) { small.body.rotation.z = -1.95 - 0.2 * t + Math.sin(t * its.length * 0.9) * 0.05; }, E.lin); write(LC, p.month); countTo(LC, p.month, its.length * gapT + 700, 500);
@@ -225,16 +225,27 @@
       var e = 0.38, A = it.a, w = it.w; if (t < e) { var q = t / e; it.g.position.set(lerp(A.x, w.x, q), lerp(A.y, w.y, q), lerp(A.z, w.z, q)); } else { var u = (t - e) / (1 - e); it.g.position.set(lerp(w.x, s.x, u), lerp(w.y, s.y, u * u) + Math.sin(u * PI) * 0.12, lerp(w.z, s.z, u)); } it.g.rotation.set(lerp(it.r.x, s.rx + 6, t), lerp(it.r.y, s.ry, t), lerp(it.r.z, s.rz + 5, t)); }, E.lin, k * gapT).then(function () { it.g.scale.setScalar(it.t === 'bar' || it.t === 'half' ? 1 : it.t === 'silver' ? 1.02 : 0.9); pose(it.g, s); chest.items.push(it); if (k % 3 === 0) star(B + s.x, 1.9, 1, 0.45, 0xffe48a); }); }));
     D.month = p.month; var m0 = above(chest); amount('+' + rm(p.half.total), m0.x, m0.y, 'in'); d.pose = 'dance'; hopAll(chest, null, 0.6); await tw(420, function (t) { small.body.rotation.z = -2.15 * (1 - t); }, E.back); await wait(1900);
     /* down they come, and the empty jar goes home */
-    a.pose = 'idle'; await hop(c, X0 + 0.2, 0, 1.5, 620, 0.9, 'up'); b.lean = c.lean = a.lean = 0; hop(b, X0 - 1.3, 0, Z + 0.4, 480, 0.6, 'cheer'); a.pose = 'cheer'; d.pose = 'wave'; await wait(420);
+    pace = 1.75; a.pose = 'idle'; await hop(c, X0 + 0.2, 0, 1.5, 620, 0.9, 'up'); b.lean = c.lean = a.lean = 0; hop(b, X0 - 1.3, 0, Z + 0.4, 480, 0.6, 'cheer'); a.pose = 'cheer'; d.pose = 'wave'; await wait(420);
     var z = 2.0, sc = 0.6, x0 = -1.32, x1 = 0.72, back = function (o, x, delay) { return go(o, 9.6, 2.2, 380, 'run', delay).then(function () { return go(o, 2.4, 2.3, 1800, 'run'); }).then(function () { return go(o, x, 2.3, 500, 'run'); }); }, two = Promise.all([back(a, x0 - 0.6, 250), back(b, x0 - 1.6, 80)]);
     tw(2350, function (t) { stage = lerp(CX - 1.5, 0.3, t); }).then(function () { dropCat(d); }); await go(c, 9.6, 1.75, 330, 'carry'); await go(c, 1.2, 1.75, 1800, 'carry'); await go(c, 0, 1.3, 300, 'carry'); c.pose = 'up'; hold = null; var p0 = small.g.position.clone(); show = 0; tw(900, function (t) { small.g.scale.setScalar(lerp(CS, 1, t)); }, E.io, 120);
     await tw(420, function (t) { small.g.position.set(lerp(p0.x, 0, t), lerp(p0.y, 0, t * t), lerp(p0.z, 0, t)); c.g.position.z = lerp(1.3, 2.4, t); }, E.lin); small.g.position.set(0, 0, 0); c.pose = 'idle'; nudge(0.9); puff(-1.2, 0.05, 0.9, 6, 0xd8c3a5, 1); puff(1.2, 0.05, 0.9, 6, 0xd8c3a5, 1); await two;
     /* the tower again, in front of the glass, writing the new label */
-    LJ.a = 1; revealAll(LJ, 0); LJ.d = p.next; fit(LJ, 1, p.next.top); all.forEach(function (k) { tw(300, function (t) { k.sc = lerp(1, sc, t); }); });
+    pace = 1.45; LJ.a = 1; revealAll(LJ, 0); LJ.d = p.next; fit(LJ, 1, p.next.top); all.forEach(function (k) { tw(300, function (t) { k.sc = lerp(1, sc, t); }); });
     await Promise.all([go(a, x0, z, 420, 'run'), go(b, x0 - 0.9, z, 420, 'run'), go(c, x0 + 1, z + 0.2, 420, 'run')]); await hop(b, x0, ta * sc, z, 360, 0.5, 'idle'); await hop(c, x0, tb * sc, z, 480, 0.9, 'idle'); a.sq = 0.8; b.sq = 0.6; c.marker = true; c.pose = 'write'; c.g.rotation.y = 2.6; await wait(180); a.pose = 'carry'; b.pose = 'up';
     await tw(1650, function (t) { var x = lerp(x0, x1, t), w = Math.sin(t * 24) * 0.04; a.g.position.x = x; b.g.position.x = x + w; c.g.position.x = x + w * 2.2; c.lean = -w; reveal(LJ, 1, clamp((t - 0.02) / 0.96, 0, 1)); }, E.lin); reveal(LJ, 1, 1); c.marker = false; c.g.rotation.y = 0; c.pose = 'cheer'; a.pose = 'up'; await wait(620);
     hop(c, x1 + 0.9, 0, z + 0.3, 380, 0.4, 'run').then(function () { return go(c, 2.9, 1.3, 500, 'run'); }); await hop(b, x1 - 0.9, 0, z + 0.3, 330, 0.3, 'run'); go(a, -2.4, 1.5, 700, 'run'); go(b, -12, z + 0.6, 1900, 'run').then(function () { dropCat(b); });
     D.half = p.next; fresh(small, p.next.list); zero(LJ); write(LJ, p.next); [1, 2, 3, 4].forEach(function (i) { reveal(LJ, i, 1); }); countTo(LJ, p.next, 900, 200); await rainIn(small, 28); await wait(1100);
+  }
+  /* gets the room and the payday guests ready while he is on the Import tab, a piece at a time, so the scene starts the moment a payslip is saved */
+  J.prep = function () {
+    if (prepped || !T || !K) return; prepped = true; var used = P.cast(dayNo()), l = [1, 2, 3, 4, 5, 6, 7].filter(function (b) { return used.indexOf(b) < 0; }).slice(0, 2), jobs = (root ? [] : [0].concat(used)).concat(l), later = function (f) { if (G.requestIdleCallback) G.requestIdleCallback(f, { timeout: 1200 }); else setTimeout(f, 60); };
+    (function next() { if (jobs.length) { X.cat(jobs.shift()); later(next); } else warm(l); })();
+  };
+  /* draws the room a few times out of sight: the slow part of a first picture is over before anyone looks */
+  function warm(l) {
+    if (root && root.isConnected) return; var o = document.createElement('div'), h = document.createElement('div'), own = []; o.className = 'room3'; o.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;z-index:-1'; h.className = 'jar-hold'; o.appendChild(h); document.body.appendChild(o);
+    if (J.mount(h)) { if (!D.half) { fresh(small, ['silver', 'half', 'bronze', 'gold', 'ruby', 'bar'].map(function (t) { return { k: t, t: t }; })); } own = l.map(function (b, i) { return makeCat(b, i * 1.2 - 0.6, 0, 1.6); }); }
+    setTimeout(function () { own.forEach(dropCat); if (root && root.parentNode === h) { if (!D.half) fresh(small, []); see = null; h.removeChild(root); } o.remove(); }, 900);
   }
   J.playing = function () { return busy === 'ceremony'; };
 
@@ -268,7 +279,7 @@
   /* ---------- frame ---------- */
   function idle() { return !tweens.length && !down && !trip && !P.moving() && !parts.length && !stars.length && !smokes.length && shake < 0.01 && Math.abs(spin) < 0.001 && !(Ga.Wall && Ga.Wall.busy()); }
   function frame(dt) {
-    tick++; dt *= J.speed; clock += dt; var run = tweens; tweens = []; run.forEach(function (w) { w.t += dt; if (w.t < 0) { tweens.push(w); return; } var k = Math.min(1, w.t / w.ms); w.fn(w.e(k)); if (k < 1) tweens.push(w); else w.res(); });
+    tick++; dt *= J.speed * pace; clock += dt; var run = tweens; tweens = []; run.forEach(function (w) { w.t += dt; if (w.t < 0) { tweens.push(w); return; } var k = Math.min(1, w.t / w.ms); w.fn(w.e(k)); if (k < 1) tweens.push(w); else w.res(); });
     if (!(down && down.spin)) { rot += spin * dt; spin *= 0.94; if (Math.abs(spin) < 0.0004) { spin = 0; var hm = Math.round(rot / 6.2832) * 6.2832; rot += (hm - rot) * Math.min(1, dt * 0.004); } }
     shake *= Math.pow(0.9935, dt); var cer = busy === 'ceremony', sway = reduced || cer ? 0 : Math.sin(clock / 1900) * 0.07; small.body.rotation.y = sway + (rotOn === 'half' ? rot : 0); chest.body.rotation.y = cer ? 0 : sway * 0.8 + (rotOn === 'month' ? rot : 0); if (!cer) small.body.rotation.z = Math.sin(clock / 26) * shake * 0.022; small.body.position.y = Math.abs(Math.sin(clock / 30)) * shake * 0.035;
     if (P.held() && down) { var hq = down.q, ed = hq.x < free.l + 46 ? -1 : hq.x > free.r - 46 ? 1 : 0; if (ed) { ox += ed * dt * 0.0065 * (see.d / 12); limits(); P.move(hq); } }

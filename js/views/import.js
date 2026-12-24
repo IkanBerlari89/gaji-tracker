@@ -183,6 +183,7 @@
     /* a payslip for the payday that was waiting completes the quest: show it on Home */
     var claimed = questDue === key && !!(P.payslip && P.payslip.net != null);
     if (claimed) St.lsSet('gaji-quest-wait', key);
-    UI.pending = null; UI.ym = P.ym; UI.calList = false; Ga.toast('Saved ' + U.periodName(P.ym, P.half)); Ga.go(claimed ? 'home' : 'cal');
+    UI.pending = null; UI.ym = P.ym; UI.calList = false; if (!claimed) Ga.toast('Saved ' + U.periodName(P.ym, P.half));   // the scene itself says so
+    Ga.go(claimed ? 'home' : 'cal');
   };
 })(window);

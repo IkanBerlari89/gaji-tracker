@@ -177,7 +177,7 @@
     var hold = root.querySelector('#jarHold'), UI = Ga.UI, td = parseIso(UI.trackDate);
     if (hold && Ga.Jar && Ga.Jar.mount(hold)) {
       if (Ga.Jar.playing()) hold.parentNode.classList.add('movie');
-      if (won) { var w = won; won = null; Ga.Jar.ceremony(ceremonyFor(w.key), function () { Ga.Jar.react('bigot'); }); }
+      if (won) { var w = won; won = null; Ga.Jar.ceremony(ceremonyFor(w.key), function () { Ga.Jar.react('bigot'); if (Ga.Wall) { Ga.Wall.show(); } }); }   // the money first, then the postman tears the sheet off
       else { var hd = halfCoins(td.ym, td.d <= 15 ? 1 : 2), cd = chestData(chestYm(UI)); if (UI.jar === 'month') Ga.Jar.show(cd, hd); else Ga.Jar.show(hd, cd); }
       Ga.Jar.refit(); Ga.Jar.onPlace = function (m) { UI.jar = m; Ga.render(); }; if (Ga.Pets) Ga.Pets.onLaser = function (on) { var b = document.querySelector('[data-toy="laser"]'); if (b) b.setAttribute('aria-pressed', on); };
       if (Ga.Wall) Ga.Wall.show();

@@ -1,7 +1,7 @@
 /* The paper calendar on the wall behind the jar, and the postman cat who looks after it.
    One sheet = the days from the day after a payday up to the next payday (5th and 20th). Days that have passed are crossed off by themselves:
    a cross only means the day is over, it says nothing about work. The first visit of a new day shows the cat crossing off what is new.
-   On payday the sheet says GAJI!; the next day (or once the payslip is saved) it is torn off and a new one starts.
+   On payday the sheet says GAJI! and stays up until the payslip is saved (or put off with Later); then, after the money scene, it is torn off.
    The paper is ordinary HTML lying BEHIND the 3D canvas and seen through a hole cut in the wall, so its text stays sharp and anything can pass in front. */
 (function (G) {
   'use strict';
@@ -18,8 +18,8 @@
   function sheetTo(end) { var p = paydays(end).filter(function (q) { return q < end; }).pop(), days = []; for (var d = add(p, 1); d <= end; d = add(d, 1)) days.push({ iso: iso(d), n: d.getDate() }); return { key: iso(end), end: end, days: days }; }
   /* what the wall shows on `t`; due = a payslip whose payday has come is still missing */
   C.state = function (t, due) {
-    var l = paydays(t), last = l.filter(function (q) { return q <= t; }).pop(), next = l.filter(function (q) { return q > t; })[0], pay = !!due && +last === +t, s = sheetTo(pay ? last : next);
-    s.gaji = pay; s.due = !!due; s.x = s.days.filter(function (q) { return q.iso < iso(t); }).length; s.left = gap(t, s.end); if (iso(t) < s.days[0].iso) s.x = -1;   // payday itself, already paid: the new sheet starts tomorrow
+    var l = paydays(t), last = l.filter(function (q) { return q <= t; }).pop(), next = l.filter(function (q) { return q > t; })[0], pay = !!due, s = sheetTo(pay ? last : next);
+    s.gaji = s.due = pay; s.x = Math.min(s.days.length - 1, s.days.filter(function (q) { return q.iso < iso(t); }).length); s.left = Math.max(0, gap(t, s.end)); if (iso(t) < s.days[0].iso) s.x = -1;   // payday itself, already paid: the new sheet starts tomorrow
     return s;
   };
   function today() { var t = U.today(); return new Date(t.y, t.m - 1, t.d); }
@@ -32,7 +32,7 @@
       '<div class="wc-g">' + s.days.map(function (d, i) { var end = i === s.days.length - 1; return '<i class="' + (end ? 'end' : '') + (i < x ? ' x' : i === x ? ' now' : '') + '" style="--r:' + ((i * 37) % 13 - 6) + 'deg">' + d.n + '<svg viewBox="0 0 20 20"><path d="M3.5 4.5Q10 9 16.5 16"/><path d="M16 3.5Q10 10 4 16.5"/></svg></i>'; }).join('') + '</div>';
   }
   function count(s, x) { var n = el.querySelector('.wc-n'), left = s.days.length - 1 - x; if (n && !s.gaji) { n.querySelector('b').textContent = left; n.classList.toggle('near', left <= 3); } [].forEach.call(el.querySelectorAll('.wc-g i'), function (c, i) { c.classList.toggle('now', i === x); }); }
-  function label(s) { return s.gaji ? 'Payday today' : (s.days.length - 1 - s.x) + ' days to payday, ' + s.end.getDate() + ' ' + U.MON3[s.end.getMonth()] + '. Open the calendar.'; }
+  function label(s) { return s.gaji ? 'Payday, payslip not saved yet. Open the calendar.' : (s.days.length - 1 - s.x) + ' days to payday, ' + s.end.getDate() + ' ' + U.MON3[s.end.getMonth()] + '. Open the calendar.'; }
 
   /* ---------- on the wall ---------- */
   var K = null, T, el, pin, paper, cat, env, shown = null, want = null, running = false, quad = '', reduced = false, front = false, clock = 0;
@@ -99,7 +99,8 @@
     if (reduced) { dress(s, s.x); shown = s; if (!demo) save(s, s.x); cat.g.visible = true; cat.g.position.set(HOME[0], 0, HOME[1]); cat.pose = 'idle'; return; }
     if (!cat.g.visible) { cat.g.visible = true; cat.g.position.set(-7.5, 0, HOME[1]); }
     if (front && !s.due) { front = false; env.visible = false; }
-    if (shown && shown.key !== s.key) { if (!demo) save(s, 0); await tear(shown, s); x = Math.min(0, s.x); }
+    if (shown && shown.key > s.key) { dress(s, s.x); x = s.x; }   // the payslip was taken away again: the old sheet is back
+    else if (shown && shown.key !== s.key) { if (!demo) save(s, 0); await tear(shown, s); x = Math.min(0, s.x); }
     else if (!shown || shown.gaji !== s.gaji) dress(s, x);
     if (s.x - x > 5) { x = s.x - 5; dress(s, x); } if (!demo) save(s, s.x); el.setAttribute('aria-label', label(s)); var fresh = s.x > Math.max(0, x);
     if (fresh) { if (front) { env.visible = false; front = false; } for (; x < s.x; x++) { count(s, x); await cross(x); count(s, x + 1); } }
@@ -108,10 +109,13 @@
     else { await run(HOME[0], HOME[1]); cat.g.rotation.y = 0.25; if (fresh) K.say(cat, s.days.length - 1 - s.x + ' hari lagi!'); }
   }
   async function go() { if (running) return; running = true; while (want) { var w = want; want = null; try { await play(w.s, w.demo); } catch (e) { G.console.error(e); } } running = false; }
+  /* the letter is delivered: out of the way of the scene, back to the wall */
+  async function stepBack() { if (!front || running) return; running = true; front = false; env.visible = false; await run(HOME[0], HOME[1]); cat.g.rotation.y = 0.25; running = false; if (want) go(); }
   /* called on every Home draw; does nothing when the wall already shows today */
   C.show = function () {
     if (!K) return; var s = C.now(); if (!shown) { var o = null; try { o = JSON.parse(Ga.St.lsGet(LS)); } catch (e) {}
-      if (o && o.key === s.key) { shown = Object.assign({}, s, { x: Math.min(o.x, s.x) }); } else if (o && /^\d{4}-\d{2}-\d{2}$/.test(o.key) && o.key < s.key) { var p = o.key.split('-'); shown = sheetTo(new Date(+p[0], p[1] - 1, +p[2])); shown.x = shown.days.length - 1; } else { shown = Object.assign({}, s, { x: Math.min(s.x, Math.max(0, s.x - 1)) }); } shown.due = false; dress(shown, shown.x); cat.g.visible = false; }
+      if (o && o.key === s.key) { shown = Object.assign({}, s, { x: Math.min(o.x, s.x) }); } else if (o && /^\d{4}-\d{2}-\d{2}$/.test(o.key) && o.key < s.key) { var p = o.key.split('-'); shown = sheetTo(new Date(+p[0], p[1] - 1, +p[2])); shown.x = shown.days.length - 1; shown.gaji = true; } else { shown = Object.assign({}, s, { x: Math.min(s.x, Math.max(0, s.x - 1)) }); } shown.due = false; dress(shown, shown.x); cat.g.visible = false; }
+    if (Ga.Jar && Ga.Jar.playing()) { stepBack(); return; }   // the money scene comes first; Home calls again when it is over
     if (!C.demoed && shown.key === s.key && shown.x === s.x && shown.gaji === s.gaji && shown.due === s.due && cat.g.visible) return; if (C.demoed) { C.demoed = false; shown = s; want = null; dress(s, s.x); front = s.due; }
     want = { s: s }; go();
   };

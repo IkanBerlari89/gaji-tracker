@@ -83,7 +83,7 @@
     var m = document.getElementById('main');
     m.className = UI.enter ? 'enter' : ''; UI.enter = false;
     document.body.dataset.tab = UI.tab; document.documentElement.style.setProperty('--nav-h', document.querySelector('.nav').offsetHeight + 'px'); m.innerHTML = UI.tab === 'home' ? V.home(UI) : UI.tab === 'graph' ? V.graph(UI) : UI.tab === 'cal' ? V.cal(UI) : UI.tab === 'imp' ? V.imp(UI) : UI.tab === 'plan' ? V.plan(UI) : V.more(UI);
-    if (UI.tab === 'imp') V.wireImport(UI);
+    if (UI.tab === 'imp') { V.wireImport(UI); if (Ga.Jar) Ga.Jar.prep(); }
     var selB = m.querySelector('.brush[aria-pressed="true"]'); if (selB) selB.parentNode.scrollLeft = selB.offsetLeft - selB.parentNode.clientWidth / 2 + selB.offsetWidth / 2;
     if (UI.tab === 'home') V.wireHome(m); if (UI.tab === 'graph') V.wireGraph(m);
     if (UI.tab === 'more') { V.wireSettings(); V.wireHistory(); V.wireBackup(); }
@@ -215,7 +215,7 @@
     else if (ds.holedit) A.openHoliday(UI, ds.holedit, ds.holiso);
     else if (ds.act === 'questSkip') { St.lsSet('gaji-quest-skip', ds.key); St.lsDel('gaji-quest-wait'); Ga.render(); }
     else if (ds.jar) { UI.jar = ds.jar; Ga.render(); }
-    else if (ds.act === 'dueNet') { A.openSlip(ds.key); var dn = document.getElementById('sNet'); if (dn) dn.focus(); }
+    else if (ds.act === 'dueNet') { if (Ga.Jar) Ga.Jar.prep(); A.openSlip(ds.key); var dn = document.getElementById('sNet'); if (dn) dn.focus(); }
     else if (ds.chest) Ga.chestPick(ds.chest);
     else if (ds.cstep) Ga.chestStep(+ds.cstep);
     else if (ds.act === 'sums') Ga.sums();

@@ -22,7 +22,7 @@
   E.render = function (scene, cam) { E.pix.render(scene, cam, cv.width, cv.height); };
   function tick(timer) {
     if (!view || !view.root.isConnected || document.hidden) { last = 0; return; } var t = G.performance.now(); if (last && view.idle && view.idle() && t - last < 30) return;
-    var dt = last ? t - last : 16; last = t; if (E.W !== view.root.clientWidth || E.H !== view.root.clientHeight) E.size(); view.frame(Math.min(70, dt));
+    var dt = last ? t - last : 16; last = t; if (E.W !== view.root.clientWidth || E.H !== view.root.clientHeight) E.size(); view.frame(Math.min(view.cap || 70, dt));   // a view may ask for bigger steps, so a slow phone does not play its scene in slow motion
     if (!timer && dt < 200) { seen++; if (dt > 38) slow++; if (seen >= 90) { if (slow > 55 && E.level < 2) { E.level++; if (E.onLevel) E.onLevel(E.level); E.size(true); } seen = slow = 0; } }
   }
   /* small tween list; every view keeps its own */
